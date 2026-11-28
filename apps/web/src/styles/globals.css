@@ -1466,8 +1466,8 @@ textarea.input { resize: vertical; }
 .subpop-skywood .subpop-offer-t, .subpop-skywood .sub-title { font-family: var(--sw-display); }
 .subpop-skywood .subpop-eyebrow { background: var(--sw-bronze, #a8875a); border-radius: 2px; }
 .subpop-skywood .subpop-offer-cta { border-radius: 2px; }
-.mv7-offer-s { font-size: 15px; line-height: 1.5; color: rgba(255, 255, 255, 0.85); max-width: 40ch; }
-.mv7-offer-p small { font-family: inherit; font-size: 13px; font-weight: 400; color: rgba(255, 255, 255, 0.75); }
+.mv7-offer-s { font-size: 15px; line-height: 1.5; color: #4b5070; max-width: 40ch; }
+.mv7-offer-p small { font-family: inherit; font-size: 13px; font-weight: 400; color: var(--muted); }
 .mv7-offer-img > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 16px; }
 @media (max-width: 767px) {
   .subpop-card.has-offer { grid-template-columns: 1fr; max-height: 92svh; overflow-y: auto; }

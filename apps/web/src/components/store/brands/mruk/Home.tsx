@@ -358,7 +358,7 @@ export function MrukHome(props: {
         <section className="mv7-pl">
           <div className="wrap mv7-pl-in">
             <div>
-              <img src="/brand/azania-bank-white.png" alt="Azania Bank" width={56} height={44} loading="lazy" className="mv7-az" />
+              <img src="/brand/azania-bank.png" alt="Azania Bank" width={56} height={44} loading="lazy" className="mv7-az" />
               <h2 className="mv7-h2 light">{t('advanceTitle')}</h2>
               <More href={`${b}/pay-later`} light>
                 {t('payLaterHow')}
