@@ -31,18 +31,17 @@ export function categoryFilm(brand: string, c: { id: string; img: string; video?
 
 /**
  * Lifestyle photographs from the Skywood shoot (real Skywood products in a home), each used once:
- * TILES on the home "Designed for every room" collections, POSTERS as the category hero where no film exists.
+ * SKYWOOD_AT_HOME on the home "Skywood at home" editorial, POSTERS as the category hero where no film exists.
  */
 const L = '/img/lifestyle';
-const TILES: Record<string, string> = {
-  'skywood:fridges': `${L}/sky-life-fridge.webp`,
-  'skywood:kitchen': `${L}/sky-life-hood.webp`,
-  'skywood:fans': `${L}/sky-life-fan.webp`,
-  'skywood:washing': `${L}/sky-life-washer.webp`,
-};
+export const SKYWOOD_AT_HOME = [
+  { id: 'fridges', src: `${L}/sky-home-fridge.webp`, w: 1600, h: 1200 },
+  { id: 'kitchen', src: `${L}/sky-home-hood.webp`, w: 960, h: 1200 },
+  { id: 'fans', src: `${L}/sky-home-fan.webp`, w: 960, h: 1200 },
+  { id: 'washing', src: `${L}/sky-home-washer.webp`, w: 960, h: 1200 },
+] as const;
 const POSTERS: Record<string, string> = {
   'skywood:kitchen': `${L}/sky-life-dispenser.webp`,
 };
 
-export const categoryTilePhoto = (brand: string, id: string): string | null => TILES[`${brand}:${id}`] ?? null;
 export const categoryPoster = (brand: string, id: string): string | null => POSTERS[`${brand}:${id}`] ?? null;

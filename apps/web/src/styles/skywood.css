@@ -1032,13 +1032,74 @@ body:has(.brand-root[data-brand='skywood']) { background: #efe8dc; }
   .sw-statement + .sw-sec-tight { margin-top: 4px; }
 }
 
-/* Collections: lifestyle photograph tiles (Skywood shoot) fill the frame; caption keeps the ivory fade */
-.sw-col.is-photo .sw-col-arch, .sw-col.is-photo .sw-col-glow { display: none; }
-.sw-col.is-photo .sw-col-art img { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: none; }
-.sw-col.is-photo .sw-col-art::after { content: ''; position: absolute; inset: 0 0 auto; height: 90px; background: linear-gradient(180deg, rgba(246, 242, 235, 0.75), rgba(246, 242, 235, 0)); }
-.sw-col.is-photo .sw-col-cap { background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--tile) 92%, transparent) 46%, var(--tile) 100%); }
-.sw-col.is-photo:hover .sw-col-art img { transform: scale(1.03); }
 /* Category hero with a lifestyle photograph instead of a film: 4:3 frame, a little narrower */
 [data-brand='skywood'] .cathero.has-photo { grid-template-columns: minmax(0, 1fr) minmax(0, 44%); }
 [data-brand='skywood'] .cathero.has-photo .art { aspect-ratio: 4 / 3; }
 @media (max-width: 767px) { [data-brand='skywood'] .cathero.has-photo { grid-template-columns: 1fr; } }
+
+/* Skywood at home: magazine spread. Desktop: lead photo (4:3) beside the heading, three 4:5 portraits below.
+   Phone: heading, lead full width, then the three portraits in a snap scroller kept inside the page. No tint over photos. */
+.sw-ed { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; row-gap: 48px; }
+.sw-ed-head { grid-column: 9 / -1; grid-row: 1; align-self: end; padding: 0 0 80px 28px; }
+.sw-ed-head h2 { margin: 18px 0 0; font-family: var(--sw-display); font-size: clamp(32px, 3.6vw, 54px); font-weight: 330; letter-spacing: -0.015em; line-height: 1.06; }
+.sw-ed-item.is-lead { grid-column: 1 / span 8; grid-row: 1; }
+.sw-ed-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.sw-ed-item { display: flex; flex-direction: column; gap: 14px; color: var(--sw-ink); min-width: 0; }
+.sw-ed-ph { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 4px; background: var(--sw-sand); }
+.is-lead .sw-ed-ph { aspect-ratio: 4 / 3; }
+.sw-ed-ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sw-ed-cap { display: flex; align-items: baseline; gap: 14px; padding-bottom: 12px; border-bottom: 1px solid rgba(122, 90, 34, 0.2); min-height: 44px; }
+.sw-ed-name { font-family: var(--sw-display); font-size: 22px; font-weight: 340; line-height: 1.15; }
+.is-lead .sw-ed-name { font-size: 26px; }
+.sw-ed-go { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--sw-bronze); white-space: nowrap; }
+@media (hover: hover) and (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .sw-ed-ph img { transition: transform 1.4s var(--sw-slow); }
+  .sw-ed-item:hover .sw-ed-ph img { transform: scale(1.03); }
+}
+@media (max-width: 1023px) and (min-width: 768px) {
+  .sw-ed-item.is-lead { grid-column: 1 / span 7; }
+  .sw-ed-head { grid-column: 8 / -1; padding: 0 0 64px 8px; }
+    .sw-ed-row { gap: 16px; }
+}
+@media (max-width: 767px) {
+  .sw-ed { display: block; }
+    .sw-ed-head { padding: 0; margin-bottom: 22px; }
+  .sw-ed-head h2 { font-size: 30px; margin-top: 12px; }
+  .sw-ed-row { display: flex; gap: 12px; margin: 32px -16px 0; padding: 0 16px 4px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .sw-ed-row::-webkit-scrollbar { display: none; }
+  .sw-ed-row .sw-ed-item { flex: 0 0 70%; scroll-snap-align: start; }
+  .sw-ed-name, .is-lead .sw-ed-name { font-size: 21px; }
+}
+
+/* "At home", desktop: title on top, lead photo + hood portrait side by side, fan and washer below, so there is no empty column. */
+@media (min-width: 1024px) {
+  .sw-ed { row-gap: 36px; }
+  .sw-ed-head { grid-column: 1 / -1; grid-row: 1; align-self: start; padding: 0; display: flex; align-items: baseline; gap: 28px; }
+  .sw-ed-head h2 { margin: 0; }
+  .sw-ed-item.is-lead { grid-column: 1 / span 8; grid-row: 2; }
+  .sw-ed-row { display: contents; }
+  .sw-ed-row .sw-ed-item:nth-child(1) { grid-column: 9 / -1; grid-row: 2; }
+  .sw-ed-row .sw-ed-item:nth-child(1) .sw-ed-ph { aspect-ratio: auto; flex: 1; }
+  .sw-ed-row .sw-ed-item:nth-child(2) { grid-column: 1 / span 6; grid-row: 3; }
+  .sw-ed-row .sw-ed-item:nth-child(3) { grid-column: 7 / -1; grid-row: 3; }
+  .sw-ed-row .sw-ed-item:nth-child(n + 2) .sw-ed-ph { aspect-ratio: 3 / 2; }
+}
+@media (min-width: 1024px) { .sw-ed-row .sw-ed-item:nth-child(3) .sw-ed-ph img { object-position: 50% 12%; } }
+
+/* "At home": caption sits on the photo over a soft bottom fade (name + starting price), so the section stays compact. */
+.sw-ed-item { position: relative; gap: 0; }
+.sw-ed-cap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; align-items: flex-end; padding: 56px 20px 18px; border: 0; border-radius: 0 0 4px 4px; color: #fff; background: linear-gradient(to top, rgba(20, 16, 10, 0.62) 0%, rgba(20, 16, 10, 0.28) 55%, rgba(20, 16, 10, 0) 100%); pointer-events: none; }
+.sw-ed-t { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sw-ed-name { color: #fff; }
+.sw-ed-from { font-size: 13px; font-weight: 500; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.86); }
+.sw-ed-go { color: #f3e3c4; }
+.sw-ed-ph img { object-position: 50% 18%; }
+@media (min-width: 1024px) {
+  .is-lead .sw-ed-ph { aspect-ratio: 16 / 10; }
+  .sw-ed-row .sw-ed-item:nth-child(n + 2) .sw-ed-ph { aspect-ratio: 16 / 9; }
+  .sw-ed-row .sw-ed-item:nth-child(1) .sw-ed-ph { height: 100%; }
+}
+@media (max-width: 1023px) {
+  .sw-ed-cap { padding: 44px 14px 14px; }
+  .sw-ed-row .sw-ed-item .sw-ed-ph { aspect-ratio: 4 / 5; }
+}

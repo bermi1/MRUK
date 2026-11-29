@@ -15,7 +15,7 @@ import { Rail } from '../Rail';
 import type { HeroLabels, HeroSlideView } from '../shared';
 import { SkywoodHero } from './Hero';
 import { productLabel } from '@/lib/site';
-import { categoryFilm, categoryTilePhoto } from '@/lib/category-media';
+import { categoryFilm, SKYWOOD_AT_HOME } from '@/lib/category-media';
 import { FilmTile } from '../mruk/FilmTile';
 
 type T = (k: MessageKey, v?: Record<string, string | number>) => string;
@@ -33,6 +33,25 @@ function Head({ eyebrow, title, sub, action, light }: { eyebrow: string; title: 
       </div>
       {action}
     </div>
+  );
+}
+
+function EdItem({ b, x, i = 0, lead, explore, from }: { b: string; x: { c: CategoryView; src: string; w: number; h: number }; i?: number; lead?: boolean; explore: string; from?: string }) {
+  return (
+    <Link href={`${b}/c/${x.c.id}`} className={`sw-ed-item${lead ? ' is-lead' : ''}`} data-reveal style={{ ['--i' as string]: i }}>
+      <span className="sw-ed-ph">
+        <img src={x.src} alt={x.c.name} width={x.w} height={x.h} loading="lazy" decoding="async" />
+      </span>
+      <span className="sw-ed-cap">
+        <span className="sw-ed-t">
+          <span className="sw-ed-name">{x.c.name}</span>
+          {from && <span className="sw-ed-from">{from}</span>}
+        </span>
+        <span className="sw-ed-go">
+          {explore} <ArrowRightIcon size={14} strokeWidth={1.5} />
+        </span>
+      </span>
+    </Link>
   );
 }
 
@@ -123,8 +142,23 @@ export function SkywoodHome(props: {
           video: f.src,
           videoPoster: f.poster,
         }));
+  // Client's Ramadhan shoot: two caption-free shots (hand on the hood controls, loading the washer seen from the drum) as one extra hero film.
+  if (!baseSlides.some((x) => x.video === SKYWOOD_RAMADHAN_FILM.src)) {
+    filmSlides.push({
+      ...SKYWOOD_FILM_SLIDE,
+      eyebrow: t('swHomeComfort'),
+      title: t('swHomeComfortT'),
+      sub: t('swHomeComfortS'),
+      href: `${b}/shop`,
+      name: brand.name,
+      cta: t('filmShop'),
+      img: SKYWOOD_RAMADHAN_FILM.poster,
+      video: SKYWOOD_RAMADHAN_FILM.src,
+      videoPoster: SKYWOOD_RAMADHAN_FILM.poster,
+    });
+  }
   // Hero is video only: the lead film, then the category films. Photo slides are left out on purpose (client request).
-  const heroSlides: HeroSlideView[] = [...baseSlides.filter((x) => x.video).slice(0, 1), ...filmSlides];
+  const heroSlides: HeroSlideView[] = [...baseSlides.filter((x) => x.video).slice(0, 1), ...filmSlides].slice(0, 4);
   const [tag1, ...tagRest] = brand.tagline.split(/(?<=\.)\s+/);
   const avg = products.length ? products.reduce((a, p) => a + p.rating, 0) / products.length : 0;
   const reviewCount = products.reduce((a, p) => a + p.reviews, 0);
@@ -132,6 +166,16 @@ export function SkywoodHome(props: {
     const ps = products.filter((p) => p.cat === c.id);
     return { from: ps.length ? Math.min(...ps.map((p) => p.price)) : 0, hero: ps.find((p) => p.img) };
   };
+
+  // "Skywood at home": shoot photographs paired with their category (only categories the store has).
+  const edFrom = (c: CategoryView) => {
+    const m = catMeta(c);
+    return m.from > 0 ? t('fromPrice', { amount: fmt(m.from) }) : undefined;
+  };
+  const atHome = SKYWOOD_AT_HOME.flatMap((x) => {
+    const c = cats.find((k) => k.id === x.id);
+    return c ? [{ ...x, c }] : [];
+  });
 
   return (
     <div className="sw-home">
@@ -177,10 +221,9 @@ export function SkywoodHome(props: {
         <div className="sw-cols">
           {cats.map((c, i) => {
             const m = catMeta(c);
-            const photo = categoryTilePhoto('skywood', c.id);
-            const img = photo || c.img || m.hero?.img || '';
+            const img = c.img || m.hero?.img || '';
             return (
-              <Link key={c.id} href={`${b}/c/${c.id}`} className={`sw-col c${i} tone${i % 4}${photo ? ' is-photo' : ''}`} data-reveal style={{ ['--i' as string]: i % 3 }}>
+              <Link key={c.id} href={`${b}/c/${c.id}`} className={`sw-col c${i} tone${i % 4}`} data-reveal style={{ ['--i' as string]: i % 3 }}>
                 <span className="sw-col-art" aria-hidden="true">
                   <span className="sw-col-arch" />
                   <span className="sw-col-glow" />
@@ -205,6 +248,29 @@ export function SkywoodHome(props: {
           })}
         </div>
       </section>
+
+      {/* Skywood at home: the client's photo shoot, one lead photograph and three portraits (no tint over the photos) */}
+      {atHome.length > 0 && (
+        <section className="wrap sw-sec sw-home-ed" aria-labelledby="sw-home-ed-t">
+          <div className="sw-ed">
+            <div className="sw-ed-head" data-reveal>
+              <p className="sw-eyebrow">
+                <span className="sw-rule" aria-hidden="true" />
+                {t('swAtHome')}
+              </p>
+              <h2 id="sw-home-ed-t">{t('swAtHomeTitle')}</h2>
+            </div>
+            <EdItem b={b} x={atHome[0]!} lead explore={t('explore')} from={edFrom(atHome[0]!.c)} />
+            {atHome.length > 1 && (
+              <div className="sw-ed-row">
+                {atHome.slice(1).map((x, i) => (
+                  <EdItem key={x.c.id} b={b} x={x} i={i} explore={t('explore')} from={edFrom(x.c)} />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* New arrivals */}
       <section className="sw-sec sw-arrivals">
@@ -463,6 +529,7 @@ export function SkywoodHome(props: {
   );
 }
 
+const SKYWOOD_RAMADHAN_FILM = { src: '/video/skywood-ramadhan.mp4', poster: '/video/skywood-ramadhan.webp' };
 const SKYWOOD_PARTY_FILM = { src: '/video/skywood-party.mp4', poster: '/video/skywood-party.webp' };
 const SKYWOOD_FILM_SLIDE: HeroSlideView = {
   eyebrow: '',
