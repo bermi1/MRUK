@@ -15,7 +15,7 @@ import { Rail } from '../Rail';
 import type { HeroLabels, HeroSlideView } from '../shared';
 import { SkywoodHero } from './Hero';
 import { productLabel } from '@/lib/site';
-import { categoryFilm } from '@/lib/category-media';
+import { categoryFilm, categoryTilePhoto } from '@/lib/category-media';
 import { FilmTile } from '../mruk/FilmTile';
 
 type T = (k: MessageKey, v?: Record<string, string | number>) => string;
@@ -177,9 +177,10 @@ export function SkywoodHome(props: {
         <div className="sw-cols">
           {cats.map((c, i) => {
             const m = catMeta(c);
-            const img = c.img || m.hero?.img || '';
+            const photo = categoryTilePhoto('skywood', c.id);
+            const img = photo || c.img || m.hero?.img || '';
             return (
-              <Link key={c.id} href={`${b}/c/${c.id}`} className={`sw-col c${i} tone${i % 4}`} data-reveal style={{ ['--i' as string]: i % 3 }}>
+              <Link key={c.id} href={`${b}/c/${c.id}`} className={`sw-col c${i} tone${i % 4}${photo ? ' is-photo' : ''}`} data-reveal style={{ ['--i' as string]: i % 3 }}>
                 <span className="sw-col-art" aria-hidden="true">
                   <span className="sw-col-arch" />
                   <span className="sw-col-glow" />

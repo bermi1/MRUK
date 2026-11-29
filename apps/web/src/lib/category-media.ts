@@ -28,3 +28,21 @@ export function categoryFilm(brand: string, c: { id: string; img: string; video?
   if (own) return { src: own, poster: (c.videoPoster ?? '').trim() || c.img || fallback?.poster || '' };
   return fallback;
 }
+
+/**
+ * Lifestyle photographs from the Skywood shoot (real Skywood products in a home), each used once:
+ * TILES on the home "Designed for every room" collections, POSTERS as the category hero where no film exists.
+ */
+const L = '/img/lifestyle';
+const TILES: Record<string, string> = {
+  'skywood:fridges': `${L}/sky-life-fridge.webp`,
+  'skywood:kitchen': `${L}/sky-life-hood.webp`,
+  'skywood:fans': `${L}/sky-life-fan.webp`,
+  'skywood:washing': `${L}/sky-life-washer.webp`,
+};
+const POSTERS: Record<string, string> = {
+  'skywood:kitchen': `${L}/sky-life-dispenser.webp`,
+};
+
+export const categoryTilePhoto = (brand: string, id: string): string | null => TILES[`${brand}:${id}`] ?? null;
+export const categoryPoster = (brand: string, id: string): string | null => POSTERS[`${brand}:${id}`] ?? null;

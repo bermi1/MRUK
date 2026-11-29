@@ -30,3 +30,13 @@ export function productMedia(p: { brand: string; cat: string; video?: string; im
     lifestyle: fallback.lifestyle,
   };
 }
+
+/**
+ * "In your home" photographs of one exact model (checked against that product's own photos), shown in its gallery.
+ * Only list a product here when the photographed appliance is certainly that model.
+ */
+const BY_PRODUCT: Record<string, string[]> = {
+  'skywood-sky-32-0bi': [`${L}/sky-life-sky-32-0bi.webp`],
+};
+
+export const productLifestyle = (id: string): string[] => BY_PRODUCT[id] ?? [];

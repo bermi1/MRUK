@@ -4,7 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { ProductRow, ProductTile } from '@/components/store/ProductTile';
 import { SafeImg } from '@/components/store/SafeImg';
 import { HeroVideo } from '@/components/store/brands/HeroMedia';
-import { categoryFilm } from '@/lib/category-media';
+import { categoryFilm, categoryPoster } from '@/lib/category-media';
 import { PayLaterBanner } from '@/components/store/PayLaterBanner';
 import { getT } from '@/server/locale';
 import type { BrandKey } from '@/lib/types';
@@ -63,11 +63,13 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const heroImg = cat ? cat.img : brand.heroImg;
   // Silent looping film where we have caption-free footage: poster first (LCP), video only after mount.
   const film = cat ? categoryFilm(key, cat) : null;
+  // No film: a lifestyle photograph from the brand shoot where we have one (same framed slot as the film).
+  const poster = !film && cat ? categoryPoster(key, cat.id) : null;
 
   return (
     <div className="wrap" style={{ paddingTop: 20 }}>
       {cat && <JsonLd data={graph(breadcrumbLd(brand, [{ name: cat.name, path: `/c/${cat.id}` }]), itemListLd(brand, cat.name, list))} />}
-      <div className={film ? 'cathero has-film' : 'cathero'}>
+      <div className={film ? 'cathero has-film' : poster ? 'cathero has-film has-photo' : 'cathero'}>
         <div className="cathero-copy" style={{ padding: '30px 40px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
           <nav aria-label="Breadcrumb" style={{ fontSize: 13, opacity: 0.7 }}>
             <Link href={`/${key}`}>Home</Link> / {cat?.name ?? 'All products'}
@@ -81,6 +83,8 @@ export default async function CategoryPage({ params, searchParams }: { params: P
               <SafeImg src={film.poster || heroImg} alt="" loading="eager" fetchPriority="high" />
               <HeroVideo src={film.src} poster={film.poster || heroImg} className="cathero-video" />
             </>
+          ) : poster ? (
+            <SafeImg src={poster} alt="" loading="eager" fetchPriority="high" />
           ) : (
             heroImg && <SafeImg src={heroImg} alt="" />
           )}

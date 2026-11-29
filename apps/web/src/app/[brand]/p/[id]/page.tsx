@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ProductCard } from '@/components/store/brands/ProductCard';
 import { BuyBox } from '@/components/store/BuyBox';
 import { Gallery } from '@/components/store/Gallery';
+import { productLifestyle } from '@/lib/product-media';
 import { HeaderOffset } from '@/components/store/HeaderOffset';
 import { ArrowRightIcon, ChatIcon, ChevronLeftIcon, PinIcon, Stars } from '@/components/icons';
 import { Highlights } from '@/components/store/pdp/Highlights';
@@ -224,8 +225,8 @@ export default async function ProductPage({ params }: { params: Promise<{ brand:
     zoom: t('pdZoom'),
     close: t('pdClose'),
   };
-  // Only this product's own media: its photos and, when staff added one, its video (no generic category films).
-  const media = { video: p.video ? { src: p.video, poster: p.images[0] ?? '' } : null, lifestyle: [] as string[] };
+  // Only this product's own media: its photos, its video when staff added one, and photos of this exact model in a home.
+  const media = { video: p.video ? { src: p.video, poster: p.images[0] ?? '' } : null, lifestyle: productLifestyle(p.id) };
   // Models to compare: the same kind of item only (same category and sub-type, e.g. inverter AC vs inverter AC),
   // live with a photo (getProducts already drops hidden ones), up to 3, closest in price. None: no section.
   const kind = (x: { sub: string }) => x.sub.trim().toLowerCase();
@@ -259,7 +260,7 @@ export default async function ProductPage({ params }: { params: Promise<{ brand:
         </ol>
       </nav>
       <div className="pdp">
-        <Gallery images={p.images} name={p.name} model={p.model} sub={p.sub} badge="" labels={galleryLabels} video={media.video} />
+        <Gallery images={p.images} name={p.name} model={p.model} sub={p.sub} badge="" labels={galleryLabels} video={media.video} lifestyle={media.lifestyle} />
         <div className="pdp-info">
           <div className="eyebrow-muted" style={{ fontSize: 12 }}>
             {p.model}

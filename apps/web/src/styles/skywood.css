@@ -1031,3 +1031,14 @@ body:has(.brand-root[data-brand='skywood']) { background: #efe8dc; }
   .sw-statement .sw-statement-t { font-size: 20px; }
   .sw-statement + .sw-sec-tight { margin-top: 4px; }
 }
+
+/* Collections: lifestyle photograph tiles (Skywood shoot) fill the frame; caption keeps the ivory fade */
+.sw-col.is-photo .sw-col-arch, .sw-col.is-photo .sw-col-glow { display: none; }
+.sw-col.is-photo .sw-col-art img { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: none; }
+.sw-col.is-photo .sw-col-art::after { content: ''; position: absolute; inset: 0 0 auto; height: 90px; background: linear-gradient(180deg, rgba(246, 242, 235, 0.75), rgba(246, 242, 235, 0)); }
+.sw-col.is-photo .sw-col-cap { background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--tile) 92%, transparent) 46%, var(--tile) 100%); }
+.sw-col.is-photo:hover .sw-col-art img { transform: scale(1.03); }
+/* Category hero with a lifestyle photograph instead of a film: 4:3 frame, a little narrower */
+[data-brand='skywood'] .cathero.has-photo { grid-template-columns: minmax(0, 1fr) minmax(0, 44%); }
+[data-brand='skywood'] .cathero.has-photo .art { aspect-ratio: 4 / 3; }
+@media (max-width: 767px) { [data-brand='skywood'] .cathero.has-photo { grid-template-columns: 1fr; } }
