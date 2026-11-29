@@ -22,6 +22,7 @@ Lessons from this project: too many redesign rounds, pages overloaded then strip
 - Product photos fill their frames; no hover zoom that crops (zoom on click/tap only).
 - Hero video must fit the screen (16:9; on phones the full film above the copy) and must not be covered by the header; header compacts after scrolling.
 - Light surfaces with a few blue bands; every image used once; ≥44px touch targets; reduced-motion safe.
+- Landing pages: no person's face appears twice (across photos, video slides and posters), to show variety. Every picture must fit its slot (aspect, crop, focal point) and add value by showing the product in real use; if it doesn't fit, don't place it.
 
 ## 4. Spend tokens carefully
 - One pass of edits → one build → **one small check** → targeted tests → commit. Do not rebuild or screenshot after every tiny tweak.
