@@ -1265,7 +1265,7 @@
 
 /* 5 · Kitchen story */
 .mv7-story { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 48px; align-items: center; }
-.mv7-story-main { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 24px; display: block; }
+.mv7-story-main { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 24px; display: block; }
 .mv7-picks { list-style: none; margin: 24px 0 8px; padding: 0; display: flex; flex-direction: column; }
 .mv7-picks li { border-top: 1px solid var(--mu-line); }
 .mv7-picks li:last-child { border-bottom: 1px solid var(--mu-line); }
@@ -1275,7 +1275,7 @@
 .mv7-pick-t { display: flex; flex-direction: column; font-size: 14px; color: var(--mu-ink); line-height: 1.3; }
 .mv7-pick-t b { font-family: var(--mu-display); font-weight: 600; font-size: 15px; margin-top: 2px; }
 .mv7-story-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
-.mv7-story-pair img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 24px; display: block; }
+.mv7-story-pair img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 24px; display: block; }
 
 /* 6 · Deals and bundles, light band */
 .mv7-deals { margin-top: var(--mv7-pad); padding: 88px 0; background: var(--mu-cloud); }
@@ -1366,7 +1366,7 @@
   .mv7 .mv-films .mu-film-shade { background: linear-gradient(0deg, rgba(11, 15, 51, 0.82) 0%, rgba(11, 15, 51, 0.4) 55%, rgba(11, 15, 51, 0.05) 100%); }
   .mv7-trust-in { justify-content: flex-start; gap: 20px; scroll-snap-type: x mandatory; }
   .mv7-trust-item { scroll-snap-align: start; min-height: 56px; }
-  .mv7-story-main { aspect-ratio: 4 / 3; object-position: 60% 40%; }
+  .mv7-story-main { aspect-ratio: 4 / 3; }
   .mv7-story-pair { grid-template-columns: 1fr 1fr; gap: 12px; }
   .mv7-story-pair img { aspect-ratio: 1; border-radius: 16px; }
   .mv7-deals { padding: 56px 0; }

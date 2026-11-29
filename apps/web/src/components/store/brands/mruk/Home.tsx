@@ -24,9 +24,9 @@ type T = (k: MessageKey, v?: Record<string, string | number>) => string;
 
 /** Stills from the Mr UK kitchen shoot; each is used once on the page. */
 const LIFE = {
-  story: '/img/lifestyle/mruk-kitchen-cooking.webp',
-  microwave: '/img/lifestyle/mruk-kitchen-microwave.webp',
-  airfryer: '/img/lifestyle/mruk-kitchen-airfryer.webp',
+  story: '/img/lifestyle/mruk-kitchen-hob.webp',
+  blending: '/img/lifestyle/mruk-kitchen-blending.webp',
+  blender: '/img/lifestyle/mruk-kitchen-blender.webp',
 };
 
 function Head({ kicker, title, action }: { kicker?: string; title: string; action?: React.ReactNode }) {
@@ -57,7 +57,7 @@ function More({ href, children, light }: { href: string; children: React.ReactNo
  *  4 best sellers / new       — "what do people like me buy?"
  *  5 kitchen story            — "how does it look in a real home?"
  *  6 deals and bundles        — "what is cheaper today?"
- *  7 see it working (films)   — "will it really work in a power cut / on match night?"
+ *  7 see it working (films)   — "what does it look like in a real home?"
  *  8 Pay Later                — "can I afford it?"
  *  9 reviews                  — "can I trust you?"
  * 10 showrooms + subscribe    — "where can I see it, and how do I hear about offers?"
@@ -98,7 +98,7 @@ export function MrukHome(props: {
   const kitchen = cats.find((c) => c.id === 'kitchen');
   const kitchenPicks = shown.filter((p) => p.cat === 'kitchen').slice(0, 3);
   const tvCat = cats.find((c) => c.id === 'music-tv');
-  const genCat = cats.find((c) => c.id === 'generators');
+  const fridgeCat = cats.find((c) => c.id === 'fridges');
   const catMeta = (c: CategoryView) => {
     const ps = products.filter((p) => p.cat === c.id);
     return { from: ps.length ? Math.min(...ps.map((p) => p.price)) : 0, pic: c.img || ps.find((p) => p.img)?.img || '' };
@@ -203,17 +203,17 @@ export function MrukHome(props: {
       )}
 
       {/* 7 · See it working: product films, playing only while on screen */}
-      {(tvCat || genCat) && (
+      {(tvCat || fridgeCat) && (
         <section className="mv7-blue mv7-films-band">
           <div className="wrap">
           <Head kicker={t('actionKicker')} title={t('actionTitle')} />
           <div className="mv7-films" data-reveal>
-            {genCat && (
-              <Link href={`${b}/c/${genCat.id}`} className="mv7-film">
-                <FilmTile src="/video/mruk-generators.mp4" poster="/video/mruk-generators.webp" />
-                <span className="mv7-h3">{t('needGenerators')}</span>
+            {fridgeCat && (
+              <Link href={`${b}/c/${fridgeCat.id}`} className="mv7-film">
+                <FilmTile src="/video/mruk-fridge.mp4" poster="/video/mruk-fridge.webp" />
+                <span className="mv7-h3">{t('needColdWater')}</span>
                 <span className="mv7-link">
-                  {genCat.name} <ArrowRightIcon size={16} className="i-arrow" />
+                  {fridgeCat.name} <ArrowRightIcon size={16} className="i-arrow" />
                 </span>
               </Link>
             )}
@@ -255,7 +255,7 @@ export function MrukHome(props: {
       {/* 5 · Kitchen story: products in a real Tanzanian kitchen */}
       <section className="wrap mv7-sec">
         <div className="mv7-story" data-reveal>
-          <img className="mv7-story-main" src={LIFE.story} alt="" loading="lazy" decoding="async" width={1280} height={720} />
+          <img className="mv7-story-main" src={LIFE.story} alt="" loading="lazy" decoding="async" width={1600} height={1200} />
           <div className="mv7-story-copy">
             <p className="mv7-kicker">{t('mxLifeKicker')}</p>
             <h2 className="mv7-h2">{t('mxLifeTitle')}</h2>
@@ -281,8 +281,8 @@ export function MrukHome(props: {
           </div>
         </div>
         <div className="mv7-story-pair" data-reveal>
-          <img src={LIFE.microwave} alt="" loading="lazy" decoding="async" width={1280} height={720} />
-          <img src={LIFE.airfryer} alt="" loading="lazy" decoding="async" width={1280} height={720} />
+          <img src={LIFE.blending} alt="" loading="lazy" decoding="async" width={1600} height={1200} />
+          <img src={LIFE.blender} alt="" loading="lazy" decoding="async" width={1600} height={1200} />
         </div>
       </section>
 
