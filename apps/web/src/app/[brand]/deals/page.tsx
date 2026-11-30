@@ -7,6 +7,7 @@ import { PImg } from '@/components/store/PImg';
 import { fmt } from '@/lib/format';
 import type { BrandKey } from '@/lib/types';
 import { getBrand, getBundles, getFlashDeals } from '@/server/catalog';
+import { hasPhoto } from '@/lib/photo';
 import { brandTitle, pageMeta } from '@/server/seo';
 import { getT } from '@/server/locale';
 import { payLaterOn } from '@/server/paylater';
@@ -28,9 +29,11 @@ export async function generateMetadata({ params }: { params: Promise<{ brand: st
 
 export default async function DealsPage({ params }: { params: Promise<{ brand: string }> }) {
   const { brand: key } = (await params) as { brand: BrandKey };
-  const [allBundles, flash, t, payLater] = await Promise.all([getBundles(key), getFlashDeals(key), getT(), payLaterOn(key)]);
-  // Skywood shows only complete sets whose every piece has a photo (no empty boxes).
-  const bundles = key === 'skywood' ? allBundles.filter((d) => d.items.length > 1 && d.items.every((p) => p.img)) : allBundles;
+  const [allBundles, allFlash, t, payLater] = await Promise.all([getBundles(key), getFlashDeals(key), getT(), payLaterOn(key)]);
+  // Only complete sets whose every piece has a photo that loads and is in stock (no empty boxes, no single-item "bundles").
+  const bundles = allBundles.filter((d) => d.items.length > 1 && d.items.every((p) => hasPhoto(p.img) && p.stock > 0));
+  // Flash deals with a photo, in-stock first.
+  const flash = allFlash.filter((p) => hasPhoto(p.img)).sort((a, c) => Number(c.stock > 0) - Number(a.stock > 0));
   return (
     <div className="wrap" style={{ paddingTop: 20 }}>
       <section className="deals-hero">
@@ -43,8 +46,8 @@ export default async function DealsPage({ params }: { params: Promise<{ brand: s
         </div>
         <p className="deals-sub">{t('flashDealsSub')}</p>
       </section>
-      <h2 className="deals-h2">Bundle packages</h2>
-      <div className="deals-grid" style={{ marginTop: 18, ['--n' as string]: Math.min(Math.max(bundles.length, 1), 3) }}>
+      {bundles.length > 0 && <h2 className="deals-h2">Bundle packages</h2>}
+      {bundles.length > 0 && <div className="deals-grid" style={{ marginTop: 18, ['--n' as string]: Math.min(Math.max(bundles.length, 1), 3) }}>
         {bundles.map((b) => (
           <article key={b.title} className="deal-bundle" style={{ border: '1px solid var(--border)', borderRadius: 26, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', height: 200, gap: 2, background: 'var(--border)' }}>
@@ -77,7 +80,7 @@ export default async function DealsPage({ params }: { params: Promise<{ brand: s
             </div>
           </article>
         ))}
-      </div>
+      </div>}
       {flash.length > 0 && (
         <>
           <h2 className="deals-h2">Flash deals</h2>

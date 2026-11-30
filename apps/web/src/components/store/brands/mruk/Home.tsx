@@ -19,14 +19,15 @@ import { FilmTile } from './FilmTile';
 import { Spotlight } from './Spotlight';
 import { ShowcaseTabs } from './ShowcaseTabs';
 import { productLabel } from '@/lib/site';
+import { hasPhoto } from '@/lib/photo';
 
 type T = (k: MessageKey, v?: Record<string, string | number>) => string;
 
-/** Stills from the Mr UK kitchen shoot; each is used once on the page. */
+/** Photos from the Mr UK kitchen shoot, each used once. One face only (the hob photo); the pair are hands-only shots of the gas hob in use (the one kitchen product listed). */
 const LIFE = {
   story: '/img/lifestyle/mruk-kitchen-hob.webp',
-  blending: '/img/lifestyle/mruk-kitchen-blending.webp',
-  blender: '/img/lifestyle/mruk-kitchen-blender.webp',
+  knobs: '/img/lifestyle/mruk-kitchen-hob-knobs.webp',
+  pan: '/img/lifestyle/mruk-kitchen-pan.webp',
 };
 
 function Head({ kicker, title, action }: { kicker?: string; title: string; action?: React.ReactNode }) {
@@ -85,33 +86,55 @@ export function MrukHome(props: {
   const { brand, slides, heroLabels, cats, products, flash, bundles, supplierCount, cities, compare, focus, payLater, t, offer } = props;
   const b = `/${brand.key}`;
   const perMonth = payLater ? t('perMonthShort') : '';
-  const shown = products.filter((p) => p.img);
-  const best = shown.filter((p) => p.stock > 0).sort((x, y) => y.reviews - x.reviews || y.rating - x.rating).slice(0, 10);
-  const newest = [...shown].sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 10);
-  const deals = flash.filter((p) => p.img);
-  // Fill the deals row: popular in-stock products at their normal price (no deal badge) after the real deals.
-  const dealFill = best.filter((p) => !deals.some((d) => d.id === p.id)).slice(0, Math.max(0, 8 - deals.length));
-  const sets = bundles.filter((d) => d.items.length >= 2);
+  // Only products whose photo loads, in stock first (an out-of-stock item never leads a row).
+  const shown = products.filter((p) => hasPhoto(p.img));
+  const inStockFirst = <P extends ProductView>(list: P[]) => [...list].sort((x, y) => Number(y.stock > 0) - Number(x.stock > 0));
+  const deals = inStockFirst(flash.filter((p) => hasPhoto(p.img)));
+  const sets = bundles.filter((d) => d.items.length >= 2 && d.items.every((p) => hasPhoto(p.img) && p.stock > 0));
   const reviews = reviewsFor('mruk', payLater);
   const avg = products.length ? products.reduce((a, p) => a + p.rating, 0) / products.length : 0;
   const reviewCount = products.reduce((a, p) => a + p.reviews, 0);
   const kitchen = cats.find((c) => c.id === 'kitchen');
-  const kitchenPicks = shown.filter((p) => p.cat === 'kitchen').slice(0, 3);
   const tvCat = cats.find((c) => c.id === 'music-tv');
   const fridgeCat = cats.find((c) => c.id === 'fridges');
-  const catMeta = (c: CategoryView) => {
-    const ps = products.filter((p) => p.cat === c.id);
-    return { from: ps.length ? Math.min(...ps.map((p) => p.price)) : 0, pic: c.img || ps.find((p) => p.img)?.img || '' };
-  };
-  const films = [
-    { src: MRUK_FILM.src, poster: MRUK_FILM.poster, label: t('mxFilm1') },
-    { src: '/video/mruk-home-film.mp4', poster: '/video/mruk-home-film.webp', label: t('mxFilm2') },
-  ];
+  // One film only: the second film repeated the same person and the same shots.
+  const films = [{ src: MRUK_FILM.src, poster: MRUK_FILM.poster, label: t('mxFilm1') }];
   const spot: HeroSlideView[] = slides.length
-    ? slides
-    : focus
+    ? slides.filter((s) => hasPhoto(s.img))
+    : focus && hasPhoto(focus.img)
       ? [{ ...SPOT_BASE, eyebrow: focus.catName, title: productLabel(focus), img: focus.img, href: `${b}/p/${focus.id}`, price: focus.price, model: focus.model, name: focus.name, features: focus.features, pid: focus.stock > 0 ? focus.id : '', showPrice: true }]
       : [];
+  // Every photo appears once on the page. Featured slots claim theirs in page order; rows then skip claimed photos.
+  const used = new Set<string>(spot.map((s) => s.img));
+  const claim = (src: string | undefined) => {
+    if (src) used.add(src);
+    return src;
+  };
+  // Offer banner: the deepest in-stock deal.
+  const topDeal = inStockFirst([...deals].sort((a, c) => c.off - a.off)).find((d) => d.stock > 0 && !used.has(d.img));
+  claim(topDeal?.img);
+  const byPopular = (list: ProductView[]) => [...list].sort((x, y) => y.reviews - x.reviews || y.rating - x.rating);
+  // Hero key product: popular, in stock, with a photo not used elsewhere.
+  const keyProd = byPopular(shown).find((p) => p.stock > 0 && !used.has(p.img));
+  claim(keyProd?.img);
+  // Category tiles: each its own photo (a second angle where the catalogue has one).
+  const catPics = new Map<string, string>();
+  for (const c of cats) {
+    const ps = shown.filter((p) => p.cat === c.id);
+    const pool = [...ps.flatMap((p) => p.images.slice(1).filter(hasPhoto)), ...ps.map((p) => p.img), c.img].filter((s): s is string => hasPhoto(s));
+    const pic = pool.find((s) => !used.has(s)) ?? '';
+    catPics.set(c.id, claim(pic) ?? '');
+  }
+  const catMeta = (c: CategoryView) => {
+    const ps = products.filter((p) => p.cat === c.id);
+    return { from: ps.length ? Math.min(...ps.map((p) => p.price)) : 0, pic: catPics.get(c.id) ?? '' };
+  };
+  const free = <P extends ProductView>(list: P[]) => list.filter((p) => !used.has(p.img));
+  const kitchenPicks = free(shown.filter((p) => p.cat === 'kitchen')).slice(0, 3);
+  kitchenPicks.forEach((p) => claim(p.img));
+  const best = free(byPopular(shown).filter((p) => p.stock > 0)).slice(0, 10);
+  const newest = free(inStockFirst([...shown].sort((x, y) => y.createdAt.localeCompare(x.createdAt)))).filter((p) => !best.some((x) => x.id === p.id)).slice(0, 10);
+  const railDeals = free(deals).filter((p) => !best.some((x) => x.id === p.id));
   const rail = (list: ProductView[]) => (
     <Rail labels={{ prev: t('prev'), next: t('next') }} className="mu-rail mv7-rail">
       {list.map((p) => (
@@ -119,11 +142,6 @@ export function MrukHome(props: {
       ))}
     </Rail>
   );
-  // Hero key product: the first CMS slide's product, else the best seller.
-  const keyProd = products.find((p) => p.id === slides[0]?.pid && p.img) ?? best[0];
-  // Offer banner: the deepest live deal.
-  // Prefer a deal whose photo is hosted with the site (always loads), then the biggest saving.
-  const topDeal = [...deals].sort((a, c) => Number(c.img.startsWith('/')) - Number(a.img.startsWith('/')) || c.off - a.off)[0];
   const wa = brand.whatsapp ? waLink(brand.whatsapp, `Hello ${brand.name}, I would like to visit a showroom.`) : '';
 
   return (
@@ -246,7 +264,7 @@ export function MrukHome(props: {
             label={t('mxShowcase')}
             tabs={[
               { id: 'best', label: t('mxBest'), panel: rail(best) },
-              { id: 'new', label: t('newArrivals'), panel: rail(newest) },
+              ...(newest.length ? [{ id: 'new', label: t('newArrivals'), panel: rail(newest) }] : []),
             ]}
           />
         </section>
@@ -281,13 +299,13 @@ export function MrukHome(props: {
           </div>
         </div>
         <div className="mv7-story-pair" data-reveal>
-          <img src={LIFE.blending} alt="" loading="lazy" decoding="async" width={1600} height={1200} />
-          <img src={LIFE.blender} alt="" loading="lazy" decoding="async" width={1600} height={1200} />
+          <img src={LIFE.knobs} alt="" loading="lazy" decoding="async" width={1600} height={1200} />
+          <img src={LIFE.pan} alt="" loading="lazy" decoding="async" width={1600} height={1200} />
         </div>
       </section>
 
       {/* 6 · Deals and bundles (light band) */}
-      {(deals.length > 0 || sets.length > 0) && (
+      {(railDeals.length > 0 || sets.length > 0) && (
         <section className="mv7-deals">
           <div className="wrap">
             <Head
@@ -297,18 +315,15 @@ export function MrukHome(props: {
             <ShowcaseTabs
               label={t('mv7Deals')}
               tabs={[
-                ...(deals.length
+                ...(railDeals.length
                   ? [
                       {
                         id: 'deals',
                         label: t('flashDeals'),
                         panel: (
                           <Rail labels={{ prev: t('prev'), next: t('next') }} className="mu-rail mv7-rail">
-                            {deals.map((p) => (
+                            {railDeals.map((p) => (
                               <ProductCard key={p.id} p={p} inCompare={compare.includes(p.id)} brand="mruk" price={p.dealPrice} was={p.price} badge={`−${p.off}%`} perMonth={perMonth} />
-                            ))}
-                            {dealFill.map((p) => (
-                              <ProductCard key={p.id} p={p} inCompare={compare.includes(p.id)} brand="mruk" perMonth={perMonth} />
                             ))}
                           </Rail>
                         ),
