@@ -6,6 +6,12 @@ import { AddButton, CompareToggle } from '../CartButtons';
 import { PlusIcon, Stars } from '../../icons';
 import { PImg } from '../PImg';
 import { StockNote } from '../StockNote';
+import kinds from '@/lib/image-kinds.json';
+
+// Hover photo follows the same rule as the main one: white-background shots blend into the tile, photos fill it.
+const ALT_FLAT = new Set<string>(kinds.flat);
+const ALT_PHOTO = new Set<string>(kinds.photo);
+const altKind = (src: string) => (ALT_PHOTO.has(src) ? 'k-photo' : ALT_FLAT.has(src) ? 'k-flat' : '');
 
 /**
  * `perMonth` empty (Pay Later switched off) hides the monthly line.
@@ -21,7 +27,7 @@ export function ProductCard({ p, brand, badge, was, price, perMonth, inCompare }
     <article className={`pc pc-${brand}`}>
       <Link href={`/${brand}/p/${p.id}`} className="stretch" aria-label={`${p.name}, ${fmt(now)}`} />
       <div className="pc-media">
-        {p.images[1] && <img className="pc-alt" src={img(p.images[1], 384)} alt="" loading="lazy" decoding="async" />}
+        {p.images[1] && <img className={`pc-alt ${altKind(p.images[1])}`} src={img(p.images[1], 384)} alt="" loading="lazy" decoding="async" />}
         <PImg src={p.img} alt="" model={p.model} sub={p.sub} size="md" />
         {tag && <span className="pc-badge">{tag}</span>}
         {inCompare !== undefined && (

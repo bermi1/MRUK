@@ -28,6 +28,8 @@ export default async function Privacy() {
       <p>To deliver your order, process payment, provide warranty and support, and meet tax obligations. We do not sell your data and do not use it for advertising without your consent.</p>
       <h2>How long</h2>
       <p>Order and invoice records are kept for 7 years (tax law).{payLater && ' Pay Later applications are kept for the life of the plan plus 7 years.'} Support tickets are kept for 2 years. One-time codes expire after 5 minutes. See docs/data-retention.md.</p>
+      <h2>Cookies</h2>
+      <p>We use essential cookies to run the store (cart, sign-in, security, language and your compare list). Optional analytics and marketing cookies are used only if you allow them in the cookie notice. You can change your choice at any time with the Cookie settings link at the bottom of every page; your choice is kept for 12 months.</p>
       <h2>Your rights</h2>
       <p>Signed in, you can download your data and delete your account from the Account page. You can also ask our support team for access, correction or deletion.</p>
     </main>

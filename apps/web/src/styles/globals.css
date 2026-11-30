@@ -1529,3 +1529,38 @@ textarea.input { resize: vertical; }
 .also-price { font-weight: 600; white-space: nowrap; }
 .also-wa { display: inline-flex; align-items: center; min-height: 44px; font-size: 13.5px; font-weight: 500; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 767px) { .also-avail li { grid-template-columns: 1fr auto; } .also-wa { grid-column: 1 / -1; min-height: 32px; } }
+
+/* Cookie notice: compact bottom card, above the phone tab bar; brand colours via the theme variables. */
+.ck { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 120; display: flex; justify-content: center; pointer-events: none; animation: ck-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ck-in { pointer-events: auto; width: min(1080px, 100%); display: flex; align-items: center; gap: 28px; padding: 20px 24px; border-radius: 14px; background: #fff; color: var(--ink, #1d2366); box-shadow: 0 18px 48px rgba(16, 20, 40, 0.18), 0 0 0 1px rgba(16, 20, 40, 0.06); }
+.ck-copy { flex: 1; min-width: 0; }
+.ck-t { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+.ck-b { margin: 0; font-size: 13.5px; line-height: 1.55; color: #50566e; }
+.ck-link { color: var(--p, #1d2366); text-decoration: underline; text-underline-offset: 3px; }
+.ck-btns { display: flex; gap: 10px; flex-shrink: 0; }
+.ck-btn { min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; border: 1px solid rgba(16, 20, 40, 0.18); background: #fff; color: inherit; }
+.ck-btn.ck-primary { border-color: transparent; background: var(--p, #1d2366); color: #fff; }
+.ck-btn:focus-visible, .ck-sw:focus-visible { outline: 2px solid var(--p, #1d2366); outline-offset: 2px; }
+.ck-opts { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.ck-opts li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid rgba(16, 20, 40, 0.08); }
+.ck-opt-t { display: flex; flex-direction: column; gap: 2px; font-size: 14px; cursor: pointer; }
+.ck-opt-t b { font-weight: 600; }
+.ck-opt-t small { font-size: 12.5px; color: #6a7086; }
+.ck-always { font-size: 12.5px; font-weight: 500; color: #6a7086; white-space: nowrap; }
+.ck-sw { appearance: none; flex-shrink: 0; width: 44px; height: 26px; border-radius: 999px; background: #d4d7e2; position: relative; cursor: pointer; transition: background 0.2s; }
+.ck-sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); transition: transform 0.2s; }
+.ck-sw:checked { background: var(--p, #1d2366); }
+.ck-sw:checked::after { transform: translateX(18px); }
+.ck-foot { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@keyframes ck-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (max-width: 860px) {
+  .ck { left: 10px; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .ck-in { flex-direction: column; align-items: stretch; gap: 14px; padding: 16px; max-height: 70vh; overflow-y: auto; }
+  .ck-btns { flex-wrap: wrap; }
+  .ck-btn { flex: 1 1 auto; }
+  .ck-btns .ck-primary { order: -1; flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .ck { animation: none; } .ck-sw, .ck-sw::after { transition: none; } }
+/* Hover photo on product cards: no white boxes. */
+.pc-media .pc-alt.k-flat { mix-blend-mode: multiply; padding: 6%; }
+.pc-media .pc-alt.k-photo { object-fit: cover; padding: 0; }

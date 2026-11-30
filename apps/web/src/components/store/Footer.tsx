@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CookieSettingsLink } from './CookieSettingsLink';
 import type { MessageKey } from '@/lib/i18n';
 import { waLink } from '@/lib/format';
 import { SOCIAL_KEYS, type BrandView, type CategoryView, type SocialLinks } from '@/lib/types';
@@ -101,7 +102,7 @@ function MrukFooter({ brand, cats, t, social, payLater }: { brand: BrandView; ca
           © {new Date().getFullYear()} {brand.legal}
         </span>
         <span>
-          <Link href="/privacy">{t('privacy')}</Link> · {t('builtBy')}
+          <Link href="/privacy">{t('privacy')}</Link> · <CookieSettingsLink label={t('ckFoot')} /> · {t('builtBy')}
         </span>
       </div>
     </footer>
@@ -184,7 +185,7 @@ function SkywoodFooter({ brand, cats, t, social, payLater }: { brand: BrandView;
             ))}
           </span>
           <span>
-            <Link href="/privacy">{t('privacy')}</Link> · {t('builtBy')}
+            <Link href="/privacy">{t('privacy')}</Link> · <CookieSettingsLink label={t('ckFoot')} /> · {t('builtBy')}
           </span>
         </div>
       </div>

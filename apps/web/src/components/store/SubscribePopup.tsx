@@ -1,4 +1,5 @@
 'use client';
+import { readConsent } from './CookieConsent';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
@@ -30,6 +31,8 @@ export function SubscribePopup({ brand, labels, close, logo, brandName, offer, p
     let shown = false;
     const show = () => {
       if (shown) return;
+      // Never stack on top of the cookie notice: wait until the visitor has made a cookie choice.
+      if (!readConsent()) return;
       shown = true;
       setOpen(true);
       cleanup();

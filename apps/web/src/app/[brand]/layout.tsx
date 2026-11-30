@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { AppBar, TabBar } from '@/components/store/AppChrome';
 import { Footer, subscribeLabels } from '@/components/store/Footer';
 import { SubscribePopup } from '@/components/store/SubscribePopup';
+import { CookieConsent } from '@/components/store/CookieConsent';
 import { MrukHeader } from '@/components/store/brands/mruk/Header';
 import { MrukMobileMenu } from '@/components/store/brands/mruk/MobileMenu';
 import type { HeaderProps, MegaProduct, MobileMenuProps } from '@/components/store/brands/shared';
@@ -168,6 +169,10 @@ export default async function BrandLayout({ children, params }: { children: Reac
           labels={{ open: t('contactOpen'), close: t('close'), title: t('contactTitle'), sub: t('contactSub'), chat: t('chatWhatsApp'), follow: t('followInstagram'), scan: t('scanToFollow'), openIg: t('openInstagram') }}
         />
         <CompareTray brand={key} items={cmpItems} max={COMPARE_MAX} />
+        <CookieConsent
+          policyHref="/privacy"
+          labels={{ title: t('ckTitle'), body: t('ckBody', { brand: brand.name }), policy: t('ckPolicy'), accept: t('ckAccept'), essential: t('ckEssential'), settings: t('ckSettings'), save: t('ckSave'), necessary: t('ckNecessary'), necessaryNote: t('ckNecessaryNote'), analytics: t('ckAnalytics'), analyticsNote: t('ckAnalyticsNote'), marketing: t('ckMarketing'), marketingNote: t('ckMarketingNote'), always: t('ckAlways') }}
+        />
         <TabBar brand={key} cartCount={cartCount} labels={{ home: t('home'), shop: t('shop'), cart: t('cart'), account: t('account') }} />
         <RevealObserver />
       </ToastProvider>
