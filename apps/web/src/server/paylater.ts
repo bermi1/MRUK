@@ -5,6 +5,7 @@ import { prisma } from '@bt/db';
 import { PAY_LATER_KEYS, payLaterKey, payLaterStates, payLaterValue, type PayLaterBrand, type PayLaterState } from '@bt/core';
 import type { BrandKey } from '@/lib/types';
 import { audit } from './audit';
+import { advanceReady } from './integrations';
 import { CATALOG_TAG, refreshCatalog } from './catalog';
 
 /**
@@ -18,12 +19,12 @@ export const getPayLaterStates = cache(async (): Promise<Record<PayLaterBrand, P
 
 /** Cached: is Pay Later shown on this brand's storefront? */
 export async function payLaterOn(brand: BrandKey): Promise<boolean> {
-  return (await getPayLaterStates())[brand].enabled;
+  return advanceReady && (await getPayLaterStates())[brand].enabled;
 }
 
 /** Uncached read for server-side enforcement (checkout, mini app purchase). */
 export async function payLaterLive(brand: BrandKey): Promise<boolean> {
-  return payLaterStates(await prisma.setting.findMany({ where: { key: payLaterKey(brand) } }))[brand].enabled;
+  return advanceReady && payLaterStates(await prisma.setting.findMany({ where: { key: payLaterKey(brand) } }))[brand].enabled;
 }
 
 /** Admin: switch Pay Later for one brand, audit it and refresh the storefront cache. */
