@@ -224,7 +224,7 @@ export function MrukHome(props: {
         <section className="mv7-blue mv7-films-band">
           <div className="wrap">
           <Head kicker={t('actionKicker')} title={t('actionTitle')} />
-          <div className="mv7-films" data-reveal>
+          <div className="mv7-films mv7-films-3" data-reveal>
             {fridgeCat && (
               <Link href={`${b}/c/${fridgeCat.id}`} className="mv7-film">
                 <FilmTile src="/video/mruk-fridge.mp4" poster="/video/mruk-fridge.webp" />
@@ -243,6 +243,16 @@ export function MrukHome(props: {
                 </span>
               </Link>
             )}
+            {/* Client photo (Mr UK shoot): a still beside the two films; shirt logos cropped out. */}
+            <Link href={`${b}/shop`} className="mv7-film mv7-film-tall">
+              <span className="mv7-film-media">
+                <img src="/img/lifestyle/mruk-home-ac.webp" alt="" loading="lazy" decoding="async" width={1365} height={1400} />
+              </span>
+              <span className="mv7-h3">{t('homeComfort')}</span>
+              <span className="mv7-link">
+                {t('viewAll')} <ArrowRightIcon size={16} className="i-arrow" />
+              </span>
+            </Link>
           </div>
           </div>
         </section>

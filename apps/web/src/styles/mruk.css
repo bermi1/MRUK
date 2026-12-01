@@ -1576,3 +1576,14 @@
 }
 .mv7-story-media .mv7-story-inset { height: auto !important; max-height: none; aspect-ratio: 1 / 1; display: block; }
 .mv7-story-media .mv7-story-main { height: auto !important; }
+
+/* Films band: two films stacked on the left, the AC home photo as a tall still on the right. */
+@media (min-width: 900px) {
+  .mv7-films.mv7-films-3 { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-auto-flow: column; grid-template-rows: auto auto; }
+  .mv7-films-3 > .mv7-film:not(.mv7-film-tall) { grid-column: 1; }
+  .mv7-films-3 > .mv7-film-tall { grid-column: 2; grid-row: 1 / span 2; }
+  .mv7-film-tall .mv7-film-media { aspect-ratio: auto; flex: 1; min-height: 0; }
+}
+.mv7-film-tall .mv7-film-media img { object-position: 55% 40%; }
+@media (max-width: 899px) { .mv7-film-tall .mv7-film-media { aspect-ratio: 4 / 5; } }
+@media (min-width: 900px) { .mv7-film-tall .mv7-film-media img { object-position: 82% 42%; } }
