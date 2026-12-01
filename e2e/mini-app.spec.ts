@@ -12,7 +12,7 @@ test('Azania mini app purchase with PIN', async ({ page }) => {
   await expect(page.getByText('Salary Advance limit')).toBeVisible();
   await page.locator('.mn-card[aria-disabled="false"]').first().click();
   await expect(page.getByText('Choose your term')).toBeVisible();
-  await page.getByRole('button', { name: /12 months/ }).click();
+  await page.getByRole('button', { name: /3 months/ }).click();
   await page.getByRole('button', { name: /^Dar es Salaam/ }).click();
   await page.getByRole('button', { name: /Buy on Salary Advance/ }).click();
   await expect(page.getByRole('heading', { name: 'Review and sign' })).toBeVisible();

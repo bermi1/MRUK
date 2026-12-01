@@ -25,6 +25,9 @@ export const TASK_KINDS = [
   'order.contact',
   'advance.review',
   'advance.declined',
+  'loan.unknown',
+  'loan.reversal',
+  'settlement.overdue',
   'ticket.respond',
   'ticket.escalate',
   'stock.reorder',
@@ -45,6 +48,9 @@ export const TASK_KIND_LABEL: Record<TaskKind, string> = {
   'order.contact': 'Contact customer',
   'advance.review': 'Pay Later review',
   'advance.declined': 'Pay Later declined',
+  'loan.unknown': 'Pay Later bank check',
+  'loan.reversal': 'Pay Later reversal',
+  'settlement.overdue': 'Azania settlement overdue',
   'ticket.respond': 'Support ticket',
   'ticket.escalate': 'Escalation',
   'stock.reorder': 'Reorder stock',
@@ -114,6 +120,13 @@ export type TaskEvent =
   | { type: 'order.status'; brand: string; number: string; from: OrderStatus; to: OrderStatus; reason?: 'expired'; staffConfirmed?: boolean }
   | { type: 'advance.submitted'; brand: string; number: string; applicationId: string }
   | { type: 'advance.decided'; brand: string; number: string; applicationId: string; decision: 'approved' | 'rejected' }
+  | { type: 'loan.completed'; brand: string; number: string; cash: number }
+  | { type: 'loan.unknown'; brand: string; number: string; account: string }
+  | { type: 'loan.resolved'; brand: string; number: string; outcome: 'COMPLETED' | 'FAILED'; cash: number }
+  | { type: 'loan.reversal'; brand: string; number: string; account: string; amount: number }
+  | { type: 'loan.reversed'; brand: string; number: string }
+  | { type: 'settlement.overdue'; brand: string; number: string; loanId: string; amount: number }
+  | { type: 'settlement.settled'; brand: string; number: string }
   | { type: 'ticket.created'; brand: string; ticketId: string; number: string; issue: string }
   | { type: 'ticket.status'; brand: string; ticketId: string; number: string; status: string }
   | { type: 'ticket.stale'; brand: string; ticketId: string; number: string; status: string; hours: number }
@@ -168,6 +181,12 @@ function packTask(brand: string, number: string, why: string): TaskSpec {
   };
 }
 
+const SETTLEMENTS_HREF = '/admin/settlements';
+
+function loanPackTask(brand: string, number: string, cash: number): TaskSpec {
+  return packTask(brand, number, cash > 0 ? `Pay Later loan completed; collect ${cash.toLocaleString('en-US')} TZS cash on delivery` : 'Pay Later loan completed');
+}
+
 /** Pure routing rules. Returns tasks to open and tasks to close for one event. */
 export function routeEvent(e: TaskEvent): Routing {
   switch (e.type) {
@@ -179,6 +198,74 @@ export function routeEvent(e: TaskEvent): Routing {
       return { open: [packTask(e.brand, e.number, 'Paid in full')], close: [] };
     case 'order.status':
       return routeOrderStatus(e);
+    case 'loan.completed':
+      return { open: [loanPackTask(e.brand, e.number, e.cash)], close: [] };
+    case 'loan.unknown':
+      return {
+        open: [
+          {
+            kind: 'loan.unknown',
+            category: 'bank',
+            role: 'finance',
+            brand: e.brand,
+            title: `Check Pay Later loan for ${e.number} with Azania Bank`,
+            detail: `${brandName(e.brand)} · Account ${e.account}. No answer from Azania Bank: confirm with the bank whether the loan was made, then resolve it on the Azania settlements page. Do not ask the customer to try again.`,
+            entity: 'Order',
+            entityId: e.number,
+            href: SETTLEMENTS_HREF,
+            priority: 'urgent',
+            dueMinutes: TASK_DEFAULTS.advanceReviewMinutes,
+            key: `order:${e.number}:loan-unknown`,
+          },
+        ],
+        close: [],
+      };
+    case 'loan.resolved':
+      return { open: e.outcome === 'COMPLETED' ? [loanPackTask(e.brand, e.number, e.cash)] : [], close: [{ entity: 'Order', entityId: e.number, kinds: ['loan.unknown'] }] };
+    case 'loan.reversal':
+      return {
+        open: [
+          {
+            kind: 'loan.reversal',
+            category: 'bank',
+            role: 'finance',
+            brand: e.brand,
+            title: `Reverse Pay Later loan for ${e.number}`,
+            detail: `${brandName(e.brand)} · Account ${e.account} · ${e.amount.toLocaleString('en-US')} TZS. Net it from the next Azania settlement or refund Azania, then mark it reversed.`,
+            entity: 'Order',
+            entityId: e.number,
+            href: SETTLEMENTS_HREF,
+            priority: 'high',
+            dueMinutes: TASK_DEFAULTS.dispatchMinutes,
+            key: `order:${e.number}:loan-reversal`,
+          },
+        ],
+        close: [],
+      };
+    case 'loan.reversed':
+      return { open: [], close: [{ entity: 'Order', entityId: e.number, kinds: ['loan.reversal'] }] };
+    case 'settlement.overdue':
+      return {
+        open: [
+          {
+            kind: 'settlement.overdue',
+            category: 'bank',
+            role: 'finance',
+            brand: e.brand,
+            title: `Azania settlement overdue for ${e.number}`,
+            detail: `${brandName(e.brand)} · Loan ${e.loanId} · ${e.amount.toLocaleString('en-US')} TZS was due within 24 hours. Check the bank statement and follow up with Azania Bank.`,
+            entity: 'Order',
+            entityId: e.number,
+            href: SETTLEMENTS_HREF,
+            priority: 'high',
+            dueMinutes: TASK_DEFAULTS.contactMinutes,
+            key: `order:${e.number}:settlement-overdue`,
+          },
+        ],
+        close: [],
+      };
+    case 'settlement.settled':
+      return { open: [], close: [{ entity: 'Order', entityId: e.number, kinds: ['settlement.overdue'] }] };
     case 'advance.submitted':
       return {
         open: [

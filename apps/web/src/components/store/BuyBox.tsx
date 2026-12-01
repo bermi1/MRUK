@@ -1,4 +1,5 @@
 'use client';
+import { ADVANCE_TERMS, MAX_ADVANCE_TERM } from '@bt/core';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { addToCartAction, updateCartAction } from '@/app/actions/store';
@@ -19,7 +20,7 @@ interface Props {
   labels: Record<'payInFull' | 'payInFullSub' | 'salaryAdvance' | 'salaryAdvanceSub' | 'addToCart' | 'buyNow' | 'buyWithAdvance' | 'share' | 'outOfStock', string>;
 }
 
-/** Two purchase paths (README): Pay in full, or Azania Salary Advance with 3/6/12 months. */
+/** Two purchase paths (README): Pay in full, or Azania Salary Advance with 1, 2 or 3 months. */
 export function BuyBox({ brand, product: p, share, inCompare, initialMonths, payLater, labels }: Props) {
   const [choice, setPay] = useState<'full' | 'salary'>(payLater ? 'salary' : 'full');
   const pay = payLater ? choice : 'full';
@@ -68,7 +69,7 @@ export function BuyBox({ brand, product: p, share, inCompare, initialMonths, pay
             </span>
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-            {[3, 6, 12].map((m) => (
+            {ADVANCE_TERMS.map((m) => (
               <button
                 key={m}
                 type="button"
@@ -81,7 +82,7 @@ export function BuyBox({ brand, product: p, share, inCompare, initialMonths, pay
                   setPay('salary');
                 }}
               >
-                {m} months
+                {m === 1 ? '1 month' : `${m} months`}
               </button>
             ))}
           </div>
@@ -132,7 +133,7 @@ export function BuyBox({ brand, product: p, share, inCompare, initialMonths, pay
                   <div style={{ fontSize: 18, fontWeight: 700 }}>{fmt(p.price)}</div>
                   {payLater && (
                     <div className="monthly-light" style={{ fontSize: 12 }}>
-                      {fmt(p.price / 12)}/mo
+                      {fmt(p.price / MAX_ADVANCE_TERM)}/mo
                     </div>
                   )}
                 </div>

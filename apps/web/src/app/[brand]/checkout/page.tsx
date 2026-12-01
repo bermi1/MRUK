@@ -5,6 +5,7 @@ import { formatTzPhone } from '@/lib/format';
 import type { BrandKey } from '@/lib/types';
 import { getCart } from '@/server/cart';
 import { getBrand } from '@/server/catalog';
+import { PAY_LATER_KEYS } from '@/lib/i18n';
 import { getT } from '@/server/locale';
 import { payLaterOn } from '@/server/paylater';
 import { currentCustomer } from '@/server/session';
@@ -29,6 +30,7 @@ export default async function CheckoutPage({ params, searchParams }: { params: P
         initialMethod={method}
         channel={sp.app ? 'app' : 'web'}
         payLater={payLater}
+        plLabels={payLater ? (Object.fromEntries(PAY_LATER_KEYS.map((k) => [k, t(k)])) as Record<(typeof PAY_LATER_KEYS)[number], string>) : null}
       />
     </div>
   );

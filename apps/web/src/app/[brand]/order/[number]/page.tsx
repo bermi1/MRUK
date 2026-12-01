@@ -23,9 +23,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const adv = advanceSummary(o);
   const method = o.paymentMethod as PaymentMethod;
   const byPhone = method === 'pay_on_delivery' || method === 'pay_before_delivery';
+  const loan = o.advanceLoan;
+  const loanDone = loan && ['COMPLETED', 'REVERSAL_DUE', 'REVERSED'].includes(loan.status);
   const steps = byPhone
     ? ['Our team calls you to confirm the order', method === 'pay_on_delivery' ? 'We send your invoice; pay cash when it arrives' : 'We send your invoice; pay by cash or bank transfer', 'Delivery team calls before arrival']
-    : [method === 'salary_advance' ? 'Azania Bank reviews your Pay Later application' : 'Payment confirmed', 'We pack your order at the warehouse', 'Delivery team calls before arrival'];
+    : [method === 'salary_advance' ? (loan ? (loanDone ? 'Azania Bank approved your Pay Later loan' : 'We confirm your Pay Later loan with Azania Bank') : 'Azania Bank reviews your Pay Later application') : 'Payment confirmed', 'We pack your order at the warehouse', 'Delivery team calls before arrival'];
   const advStatus = adv ? ADVANCE_STATUS_LABEL[adv.status as AdvanceStatus] : '';
   return (
     <div className="wrap confirm" style={{ maxWidth: 1100, paddingTop: 48 }}>
@@ -71,6 +73,54 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {loan && (
+          <div className="card" style={{ borderRadius: 22, padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }} data-testid="loan-card" data-status={loan.status}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <img src="/brand/azania-mark.png" alt="Azania Bank" style={{ width: 40, height: 32, objectFit: 'contain' }} />
+              <b style={{ fontSize: 15 }}>{tr('plxTitle')}</b>
+            </div>
+            {loanDone ? (
+              <>
+                <div style={{ fontSize: 14, lineHeight: 1.55 }} data-testid="loan-approved">
+                  {tr('plxOrdApproved', { loan: fmt(loan.amount), months: loan.tenorMonths, total: loan.outstandingAmount ? fmt(loan.outstandingAmount) : '—', last4: loan.accountLast4 })}
+                </div>
+                <div className="row" style={{ fontSize: 14 }}>
+                  <span style={{ color: 'var(--muted)' }}>{tr('plxLoanId')}</span>
+                  <b className="mono" data-testid="loan-id">{loan.loanId}</b>
+                </div>
+                <div className="row" style={{ fontSize: 14 }}>
+                  <span style={{ color: 'var(--muted)' }}>{tr('plxCbsRef')}</span>
+                  <b className="mono" data-testid="loan-cbs">{loan.cbsReference}</b>
+                </div>
+                {loan.loanInterest !== null && (
+                  <div className="row" style={{ fontSize: 14 }}>
+                    <span style={{ color: 'var(--muted)' }}>{tr('plxInterest')}</span>
+                    <b data-testid="loan-interest">{fmt(loan.loanInterest)}</b>
+                  </div>
+                )}
+                {loan.outstandingAmount !== null && (
+                  <div className="row" style={{ fontSize: 14 }}>
+                    <span style={{ color: 'var(--muted)' }}>{tr('plxOutstanding')}</span>
+                    <b className="monthly" data-testid="loan-outstanding">{fmt(loan.outstandingAmount)}</b>
+                  </div>
+                )}
+                {loan.cashAmount > 0 && (
+                  <div className="row" style={{ fontSize: 14, fontWeight: 600 }}>
+                    <span>{tr('plxCashPart')}</span>
+                    <span data-testid="loan-cash">{fmt(loan.cashAmount)}</span>
+                  </div>
+                )}
+                {loan.cashAmount > 0 && <div style={{ fontSize: 13, color: 'var(--muted2)' }}>{tr('plxOrdCash', { cash: fmt(loan.cashAmount) })}</div>}
+              </>
+            ) : loan.status === 'FAILED' ? (
+              <div style={{ fontSize: 14 }} data-testid="loan-failed">{tr('plxOrdFailed')}</div>
+            ) : (
+              <div style={{ fontSize: 14, lineHeight: 1.55 }} data-testid="loan-unknown">
+                {tr('plxOrdUnknown', { order: o.number })}
+              </div>
+            )}
+          </div>
+        )}
         {adv && (
           <>
             <div className="sa-card">

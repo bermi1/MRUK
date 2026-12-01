@@ -15,6 +15,10 @@ const schema = z.object({
   APP_URL: z.string().url().default('http://localhost:3000'),
   AZANIA_ADAPTER: z.enum(['mock', 'live']).default('mock'),
   AZANIA_SSO_SECRET: z.string().default('dev-mini-app-sso-secret'),
+  /** Partner Advance API (Pay Later). All three set = live adapter; otherwise the mock. Server-only. */
+  AZANIA_ADVANCE_BASE_URL: z.string().default(''),
+  AZANIA_SP_ID: z.string().default(''),
+  AZANIA_SP_PASSWORD: z.string().default(''),
   SMS_ADAPTER: z.enum(['mock', 'live']).default('mock'),
   WHATSAPP_ADAPTER: z.enum(['mock', 'live']).default('mock'),
   EMAIL_ADAPTER: z.enum(['mock', 'live']).default('mock'),

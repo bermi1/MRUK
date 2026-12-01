@@ -10,7 +10,7 @@ import { emitTaskEvent } from './tasks';
 
 /** Policy facts the support assistant may quote (from the storefront FAQ). */
 export const POLICIES: PolicyFact[] = [
-  { id: 'salary-advance', topic: 'pay later salary advance azania bank monthly pay instalment', text: 'Choose Pay Later at checkout, verify with Azania Bank, and repay monthly from your salary over 3, 6 or 12 months. The instalment can be at most one third of your net salary. Approval is by Azania Bank.' },
+  { id: 'salary-advance', topic: 'pay later salary advance azania bank monthly pay instalment', text: 'Pay Later is a short loan from Azania Bank repaid from your salary over 1, 2 or 3 months. At checkout enter your Azania Bank account number and the SMS code to see your limit; above the limit the rest is paid in cash on delivery or at pickup. Azania Bank confirms interest and total repayment on approval. Cancellation (draft): before dispatch the loan is returned to Azania Bank; after delivery standard returns apply.' },
   { id: 'delivery', topic: 'delivery shipping time arrive region', text: 'Dar es Salaam: next day. Other regions: 2–4 days. Delivery is free in Dar es Salaam on orders of TZS 500,000 or more. Showroom pickup is ready in 24 hours.' },
   { id: 'warranty', topic: 'warranty guarantee repair claim broken fault', text: 'Products carry a 2-year manufacturer warranty. Send a support request with your order number and a photo; a technician from the nearest service centre will contact you.' },
   { id: 'returns', topic: 'return refund exchange', text: 'Unused products in original packaging can be returned within 7 days. Contact support to arrange collection.' },

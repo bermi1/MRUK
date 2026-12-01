@@ -19,7 +19,8 @@ export function reviewsFor(brand: 'mruk' | 'skywood', payLater: boolean) {
 }
 
 export const FAQS: [string, string][] = [
-  ['How does Pay Later work?', 'Choose Pay Later at checkout, verify with Azania Bank, and repay monthly from your salary over 3, 6 or 12 months. Approval is by Azania Bank.'],
+  ['How does Pay Later work?', 'Pay Later is a short loan from Azania Bank, repaid from your salary over 1, 2 or 3 months. At checkout, enter your Azania Bank account number and the code we send by SMS to see your limit, choose the loan amount and term, and confirm. If the price is above your limit, you pay the rest in cash on delivery or at showroom pickup. Azania Bank confirms the interest and total repayment on approval.'],
+  ['Can I cancel a Pay Later order?', 'Draft policy, pending confirmation: you can cancel before your order is dispatched; the loan is returned to Azania Bank and no cash is collected. After delivery, our normal returns apply and the loan is returned once the item is back with us. Azania Bank decides how interest is treated on a returned loan.'],
   ['How long is delivery?', 'Dar es Salaam: next day. Other regions: 2–4 days. Showroom pickup is ready in 24 hours.'],
   ['How do I claim warranty?', 'Send a request on this page with your order number and a photo. A technician from the nearest service centre will contact you.'],
   ['Can I return a product?', 'Unused products in original packaging can be returned within 7 days. Contact support to arrange collection.'],

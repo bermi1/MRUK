@@ -48,7 +48,7 @@ export async function getCart(brand: BrandKey): Promise<CartView> {
     .filter((i) => !i.product.hidden && i.product.brandKey === brand && i.product.price > 0)
     .map((i) => ({ productId: i.productId, qty: i.qty, name: i.product.name, model: i.product.model, price: salePrice(i.product.price, off(i.productId)), listPrice: i.product.price, img: i.product.images[0] ?? '', stock: i.product.stock, sub: i.product.sub }));
   const region = cart?.region ?? 'Dar es Salaam';
-  const months = cart?.months ?? 12;
+  const months = cart?.months ?? 3;
   const subtotal = lines.reduce((a, l) => a + l.price * l.qty, 0);
   // Complete bundles from the CMS get their saving automatically.
   let bundleSaving = 0;

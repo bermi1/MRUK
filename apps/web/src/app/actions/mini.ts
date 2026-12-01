@@ -29,7 +29,7 @@ export interface MiniOrderResult {
 const orderZ = z.object({
   brand: z.enum(['mruk', 'skywood']),
   productId: z.string().regex(/^[a-z0-9-]{1,80}$/, 'Unknown product'),
-  months: z.number().int().refine((m) => (ADVANCE_TERMS as readonly number[]).includes(m), 'Choose a 3, 6 or 12 month term'),
+  months: z.number().int().refine((m) => (ADVANCE_TERMS as readonly number[]).includes(m), 'Choose a 1, 2 or 3 month term'),
   region: z.string().max(40).refine(isRegion, 'Choose a delivery region'),
   pin: z.string().regex(/^\d{4}$/, 'Enter your 4-digit Azania PIN'),
   consents: z.tuple([z.literal(true), z.literal(true)], { errorMap: () => ({ message: 'Tick both consent boxes to sign' }) }),

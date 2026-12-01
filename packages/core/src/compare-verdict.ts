@@ -8,6 +8,7 @@
  * An LLM adapter may rephrase it (see verdictPrompt), but is given the same facts only.
  */
 import { fmtTZS } from './money';
+import { MAX_ADVANCE_TERM } from './instalments';
 import { LOW_STOCK } from './pricing';
 import type { ProductFacts } from './catalogue-ai';
 
@@ -106,7 +107,7 @@ const list = (xs: string[], max = 3) => xs.slice(0, max).join(', ');
 export function buildVerdict(items: CompareFacts[], opts: { lang?: Lang; months?: number; payLater?: boolean } = {}): VerdictView {
   if (!items.length) throw new Error('Nothing to compare');
   const lang: Lang = opts.lang === 'sw' ? 'sw' : 'en';
-  const months = opts.months ?? 12;
+  const months = opts.months ?? MAX_ADVANCE_TERM;
   const t = L[lang];
   const norm = (f: string) => f.trim().toLowerCase();
   const byPrice = [...items].sort((a, b) => a.price - b.price);

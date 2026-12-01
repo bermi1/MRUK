@@ -5,7 +5,7 @@ import { absUrl, productLabel, publicUrl, siteBrands } from '@/lib/site';
 import type { BrandKey, ProductView } from '@/lib/types';
 import { getBrand, getCategories, getCms, getFlashDeals, getProducts, getSuppliers } from './catalog';
 import { payLaterOn } from './paylater';
-import { stripPayLater } from '@bt/core';
+import { stripPayLater, MAX_ADVANCE_TERM } from '@bt/core';
 
 /**
  * /llms.txt and /llms-full.txt (https://llmstxt.org): a plain Markdown map of the store for AI
@@ -81,7 +81,7 @@ async function brandSection(key: BrandKey, full: boolean, nested: boolean): Prom
       L.push(`- Model: ${md(p.model)}`);
       L.push(`- Category: ${md(c.name)}${p.sub ? ` > ${md(p.sub)}` : ''}`);
       L.push(`- Price: ${price(p)}`);
-      if (payLater) L.push(`- Pay Later: about ${fmt((deal.get(p.id)?.dealPrice ?? p.price) / 12)} a month over 12 months, subject to Azania Bank approval and terms`);
+      if (payLater) L.push(`- Pay Later: about ${fmt((deal.get(p.id)?.dealPrice ?? p.price) / MAX_ADVANCE_TERM)} a month over 3 months before interest, subject to Azania Bank approval and terms`);
       L.push(`- Availability: ${stockText(p.stock)}`);
       if (p.features.length) L.push(`- Features: ${p.features.map(md).join('; ')}`);
       if (p.images.length) L.push(`- Images: ${p.images.filter(Boolean).map(absUrl).join(' ')}`);

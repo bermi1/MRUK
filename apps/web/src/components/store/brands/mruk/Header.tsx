@@ -1,4 +1,5 @@
 'use client';
+import { MAX_ADVANCE_TERM } from '@bt/core';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { fmt } from '@/lib/format';
@@ -203,7 +204,7 @@ export function MrukHeader({ brand, cms, cats, mega, cartCount, compareCount, us
                           {payLater && (
                             <span className="mu-feat-mo">
                               {fill(labels.perMonth, {
-                                amount: fmt(p.price / 12),
+                                amount: fmt(p.price / MAX_ADVANCE_TERM),
                               })}
                             </span>
                           )}

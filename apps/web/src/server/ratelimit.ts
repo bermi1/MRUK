@@ -13,7 +13,8 @@ export class RateLimitError extends Error {
   }
 }
 
-export async function hit(rawKey: string, limit: number, windowSeconds: number): Promise<void> {
+/** Count one attempt; returns how many attempts are left in the window (throws when over the limit). */
+export async function hit(rawKey: string, limit: number, windowSeconds: number): Promise<number> {
   // Keys contain phone numbers, emails and IPs: store only a hash (no PII at rest).
   const key = sha256(rawKey);
   // One atomic statement: start a new window when the old one has expired, otherwise count up.
@@ -27,6 +28,7 @@ export async function hit(rawKey: string, limit: number, windowSeconds: number):
   // Occasionally clear expired windows.
   if (Math.random() < 0.01) prisma.rateLimit.deleteMany({ where: { reset: { lt: new Date() } } }).catch(() => undefined);
   if (r && r.n > limit) throw new RateLimitError(Math.max(1, Math.ceil((r.reset.getTime() - Date.now()) / 1000)));
+  return Math.max(0, limit - (r?.n ?? 0));
 }
 
 export async function clientIp(): Promise<string> {

@@ -156,7 +156,7 @@ model Cart {
   brandKey   String
   customerId String?
   region     String     @default("Dar es Salaam")
-  months     Int        @default(12)
+  months     Int        @default(3)
   discountCode String?
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
@@ -206,6 +206,7 @@ model Order {
   events    OrderEvent[]
   payments  Payment[]
   advance   SalaryAdvanceApplication?
+  advanceLoan AdvanceLoan?
   invoices  Invoice[]
 
   @@index([brandKey, status])
@@ -277,6 +278,73 @@ model SalaryAdvanceApplication {
   order    Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
   schedule InstalmentSchedule[]
   contract Contract?
+}
+
+/// Pay Later loan booked through Azania Bank's Partner Advance API (one attempt per order).
+/// The row is written PENDING in the same transaction as the order, BEFORE /loan-request is called.
+model AdvanceLoan {
+  id                String    @id @default(cuid())
+  orderId           String    @unique
+  brandKey          String
+  /// Client-generated key for the confirm click: a repeated submit returns the same result.
+  idempotencyKey    String    @unique
+  accountEnc        String
+  accountLast4      String
+  /// Loan part requested from Azania (TZS); the rest of the order total is paid in cash.
+  amount            Int
+  cashAmount        Int       @default(0)
+  tenorMonths       Int
+  /// PENDING | COMPLETED | FAILED | UNKNOWN | REVERSAL_DUE | REVERSED (packages/core/src/azania-advance.ts)
+  status            String
+  loanId            String?
+  cbsReference      String?
+  loanInterest      Int?
+  outstandingAmount Int?
+  failureReason     String    @default("")
+  /// Consent texts with timestamps and the typed signature (no account data).
+  consents          Json?
+  signerName        String    @default("")
+  signerIp          String    @default("")
+  requestedAt       DateTime  @default(now())
+  completedAt       DateTime?
+  resolvedBy        String?
+  reversalDueAt     DateTime?
+  reversedAt        DateTime?
+  reversalNote      String    @default("")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  order       Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  settlements LoanSettlement[]
+
+  @@index([status])
+  @@index([brandKey, completedAt])
+}
+
+/// Settlement ledger: LOAN rows (Azania owes the loan amount within 24 h of completion) and
+/// REVERSAL rows (negative amount: owed back to Azania, netted from a settlement or refunded).
+model LoanSettlement {
+  id              String    @id @default(cuid())
+  advanceLoanId   String
+  kind            String // LOAN | REVERSAL
+  /// Signed TZS: positive for LOAN, negative for REVERSAL.
+  amount          Int
+  dueBy           DateTime
+  /// Dar es Salaam business day "YYYY-MM-DD" (weekends roll to Monday; DEFAULT).
+  batchDate       String
+  status          String    @default("AWAITING") // AWAITING | SETTLED | OVERDUE | DISPUTED
+  settledAt       DateTime?
+  bankTransferRef String    @default("")
+  note            String    @default("")
+  settledBy       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  loan AdvanceLoan @relation(fields: [advanceLoanId], references: [id], onDelete: Cascade)
+
+  @@unique([advanceLoanId, kind])
+  @@index([batchDate])
+  @@index([status, dueBy])
 }
 
 model InstalmentSchedule {

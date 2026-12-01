@@ -1,4 +1,5 @@
 'use client';
+import { MAX_ADVANCE_TERM } from '@bt/core';
 import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import { fmt } from '@/lib/format';
@@ -74,7 +75,7 @@ export function MrukHero({ slides, dealsHref, labels, level = 1 }: { slides: Her
               <span className="mu-hero-amt">{fmt(s.price)}</span>
               {labels.perMonth && (
                 <span className="mu-hero-chip">
-                  {fill(labels.perMonth, { amount: fmt(s.price / 12) })} <em>{labels.withAdvance}</em>
+                  {fill(labels.perMonth, { amount: fmt(s.price / MAX_ADVANCE_TERM) })} <em>{labels.withAdvance}</em>
                 </span>
               )}
             </div>

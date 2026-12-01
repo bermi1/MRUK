@@ -20,6 +20,7 @@ const TITLES: Record<string, string> = {
   orders: 'Orders',
   invoices: 'Invoices',
   advance: 'Salary Advance',
+  settlements: 'Azania settlements',
   customers: 'Customers',
   products: 'Products and photos',
   inventory: 'Inventory',
@@ -29,6 +30,7 @@ const TITLES: Record<string, string> = {
   cms: 'Website CMS',
   tickets: 'Support tickets',
   reports: 'Reports',
+  loans: 'Pay Later loans',
   settings: 'Settings and users',
   search: 'Search',
   tasks: 'My tasks',
@@ -46,6 +48,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     { group: 'SALES', href: '/admin/orders', label: 'Orders', d: ICON.orders, perm: 'orders', badge: counts.orders },
     { href: '/admin/invoices', label: 'Invoices', d: ICON.invoice, perm: 'invoices' },
     { href: '/admin/advance', label: 'Salary Advance', d: ICON.adv, perm: 'advance', badge: counts.advances },
+    { href: '/admin/settlements', label: 'Azania settlements', d: ICON.invoice, perm: 'advance' },
     { href: '/admin/customers', label: 'Customers', d: ICON.cust, perm: 'customers' },
     { group: 'CATALOGUE', href: '/admin/products', label: 'Products and photos', d: ICON.prod, perm: 'products', badge: counts.drafts },
     { href: '/admin/inventory', label: 'Inventory', d: ICON.inv, perm: 'inventory', badge: counts.lowStock },
@@ -55,6 +58,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     { href: '/admin/cms', label: 'Website CMS', d: ICON.cms, perm: 'cms' },
     { group: 'SYSTEM', href: '/admin/tickets', label: 'Support tickets', d: ICON.tk, perm: 'tickets', badge: counts.tickets },
     { href: '/admin/reports', label: 'Reports', d: ICON.rep, perm: 'reports' },
+    { href: '/admin/loans', label: 'Pay Later loans', d: ICON.adv, perm: 'loans' },
     // Store managers reach Settings for the Pay Later switch only ('paylater.toggle').
     { href: '/admin/settings', label: 'Settings and users', d: ICON.set, perm: 'settings', alt: 'paylater.toggle' },
   ];

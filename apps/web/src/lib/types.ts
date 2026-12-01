@@ -168,4 +168,4 @@ export interface CartView {
   count: number;
 }
 
-export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string; field?: string };
+export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string; field?: string; code?: string; attemptsLeft?: number };

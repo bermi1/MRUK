@@ -7,7 +7,7 @@ import { productLabel } from '@/lib/site';
 import { StockNote } from './StockNote';
 
 /** Category grid tile (prototype: 300px tall, image cover, gradient, meta at the bottom). `payLater` false hides the monthly line. */
-export function ProductTile({ p, brand, inCompare, months = 12, payLater }: { p: ProductView; brand: string; inCompare: boolean; months?: number; payLater: boolean }) {
+export function ProductTile({ p, brand, inCompare, months = 3, payLater }: { p: ProductView; brand: string; inCompare: boolean; months?: number; payLater: boolean }) {
   return (
     <div className="ptile shade-tb" data-testid="product-tile">
       <Link href={`/${brand}/p/${p.id}`} className="stretch" aria-label={`${p.name}, ${fmt(p.price)}`} />
@@ -42,7 +42,7 @@ export function ProductTile({ p, brand, inCompare, months = 12, payLater }: { p:
   );
 }
 
-export function ProductRow({ p, brand, inCompare, months = 12, payLater }: { p: ProductView; brand: string; inCompare: boolean; months?: number; payLater: boolean }) {
+export function ProductRow({ p, brand, inCompare, months = 3, payLater }: { p: ProductView; brand: string; inCompare: boolean; months?: number; payLater: boolean }) {
   return (
     <div className="lrow" style={{ gridTemplateColumns: '120px 1fr auto', borderRadius: 20, padding: '10px 16px 10px 10px', gap: 16 }}>
       <Link href={`/${brand}/p/${p.id}`} className="stretch" aria-label={`${p.name}, ${fmt(p.price)}`} />

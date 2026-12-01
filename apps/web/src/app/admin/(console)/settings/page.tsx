@@ -34,6 +34,7 @@ const PERMS: [string, string][] = [
   ['marketing', 'Campaigns and loyalty'],
   ['marketing.write', 'Send campaigns, adjust points'],
   ['reports', 'Reports'],
+  ['loans', 'Pay Later loans dashboard'],
   ['tasks.all', 'See every team\'s tasks'],
   ['paylater.toggle', 'Switch Pay Later on/off'],
   ['settings', 'Settings and users'],

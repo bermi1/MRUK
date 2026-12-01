@@ -23,6 +23,7 @@ import { limit } from '@/server/ratelimit';
 import { AMBASSADOR_DEFAULTS, ambassadorTotals, normaliseCode, normalizeTzPhone, REGIONS, SHOP_PAYMENT_METHODS, splitRoles, suggestAmbassadorCode } from '@bt/core';
 import { RateLimitError } from '@/server/ratelimit';
 import { setPayLater } from '@/server/paylater';
+import { recordPayLaterReturn, resolveUnknownLoan, setSettlementStatus } from '@/server/azania-advance';
 import { BRAND_COOKIE, BRANCH_COOKIE, filterCookieValue, newOrdersSnapshot, ticketIssueScope } from '@/server/admin/context';
 import { storePublicImage, storePublicMedia, UploadError } from '@/server/admin/files';
 import { assignEntityTasks, checkPhotos, checkStock, emitTaskEvent } from '@/server/tasks';
@@ -1143,5 +1144,76 @@ export async function ambassadorPayoutAction(id: string, fd: FormData): Promise<
     await audit(ctx.email, 'ambassador.payout', 'Ambassador', a.id, { amount });
     revalidateAdmin();
     return { message: `Payout of ${amount.toLocaleString('en-US')} TZS recorded for ${a.name}` };
+  });
+}
+
+// Azania settlements (Pay Later, Partner Advance API) --------------------------------------
+
+const scopeOf = (ctx: StaffContext) => ['mruk', 'skywood'].filter((b) => ctx.canBrand(b));
+const refZ = z.string().trim().min(3, 'Enter the bank transfer reference').max(80);
+const dayZ = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date');
+
+/** Finance: UNKNOWN loan confirmed with Azania Bank as booked (enter its references) or not booked. */
+export async function resolveLoanAction(id: string, fd: FormData): Promise<ActionResult<Msg>> {
+  return run('advance.write', async (ctx) => {
+    const f = fields(fd);
+    const outcome = z.enum(['COMPLETED', 'FAILED']).parse(f.outcome);
+    const optInt = (v?: string) => (v && v.trim() ? intZ(0, 1_000_000_000).parse(v.replace(/[,\s]/g, '')) : null);
+    const data =
+      outcome === 'COMPLETED'
+        ? { loanId: textZ(60, 2).parse(f.loanId ?? ''), cbsReference: textZ(60, 2).parse(f.cbsReference ?? ''), loanInterest: optInt(f.loanInterest), outstandingAmount: optInt(f.outstandingAmount) }
+        : { reason: textZ(200, 3).parse(f.reason ?? '') };
+    const l = await resolveUnknownLoan(idZ.parse(id), scopeOf(ctx), outcome, data, ctx.name);
+    await audit(ctx.email, `loan.resolve_${outcome.toLowerCase()}`, 'AdvanceLoan', l.id, { order: l.order.number, from: l.status, to: outcome });
+    revalidateAdmin();
+    revalidateStore();
+    return { message: outcome === 'COMPLETED' ? `Loan for ${l.order.number} recorded as completed` : `Loan for ${l.order.number} recorded as not booked; order rejected` };
+  });
+}
+
+/** Finance: Azania's transfer for a whole batch day arrived (loans minus reversals). */
+export async function settleBatchAction(batchDate: string, fd: FormData): Promise<ActionResult<Msg>> {
+  return run('advance.write', async (ctx) => {
+    const day = dayZ.parse(batchDate);
+    const f = fields(fd);
+    const ref = refZ.parse(f.ref ?? '');
+    const settledAt = new Date(`${dayZ.parse(f.date ?? '')}T12:00:00+03:00`);
+    const open = await prisma.loanSettlement.findMany({ where: { batchDate: day, status: { in: ['AWAITING', 'OVERDUE'] }, loan: { brandKey: { in: scopeOf(ctx) } } }, select: { id: true } });
+    const done = await setSettlementStatus(open.map((o) => o.id), scopeOf(ctx), 'SETTLED', { ref, settledAt }, ctx.name);
+    await audit(ctx.email, 'settlement.batch_settled', 'LoanSettlement', day, { items: done.length, ref });
+    revalidateAdmin();
+    return { message: `${done.length} item(s) marked settled` };
+  });
+}
+
+export async function settleItemAction(id: string, fd: FormData): Promise<ActionResult<Msg>> {
+  return run('advance.write', async (ctx) => {
+    const f = fields(fd);
+    const ref = refZ.parse(f.ref ?? '');
+    const [r] = await setSettlementStatus([idZ.parse(id)], scopeOf(ctx), 'SETTLED', { ref }, ctx.name);
+    await audit(ctx.email, 'settlement.settled', 'LoanSettlement', r!.id, { kind: r!.kind, order: r!.loan.order.number, ref });
+    revalidateAdmin();
+    return { message: r!.kind === 'REVERSAL' ? 'Reversal recorded; loan reversed' : 'Marked settled' };
+  });
+}
+
+export async function disputeItemAction(id: string, fd: FormData): Promise<ActionResult<Msg>> {
+  return run('advance.write', async (ctx) => {
+    const note = textZ(300, 3).parse(fields(fd).note ?? '');
+    const [r] = await setSettlementStatus([idZ.parse(id)], scopeOf(ctx), 'DISPUTED', { note }, ctx.name);
+    await audit(ctx.email, 'settlement.disputed', 'LoanSettlement', r!.id, { order: r!.loan.order.number });
+    revalidateAdmin();
+    return { message: 'Marked disputed' };
+  });
+}
+
+/** Finance / Order desk: a delivered Pay Later order came back (standard returns): loan reversal due. */
+export async function recordReturnAction(id: string, fd: FormData): Promise<ActionResult<Msg>> {
+  return run('advance.write', async (ctx) => {
+    const note = textZ(200).parse(fields(fd).note ?? '');
+    const l = await recordPayLaterReturn(idZ.parse(id), scopeOf(ctx), note, ctx.name);
+    await audit(ctx.email, 'loan.reversal_due', 'AdvanceLoan', l.id, { order: l.order.number, reason: 'return' });
+    revalidateAdmin();
+    return { message: `Reversal due for ${l.order.number}${l.cashRefund ? '; refund the cash part to the customer' : ''}` };
   });
 }

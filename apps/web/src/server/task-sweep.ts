@@ -1,6 +1,7 @@
 import 'server-only';
 import { prisma } from '@bt/db';
 import { TASK_DEFAULTS } from '@bt/core';
+import { markOverdueSettlements } from './azania-advance';
 import { releaseExpiredReservations } from './orders';
 import { checkPhotos, checkStock, emitTaskEvent } from './tasks';
 
@@ -12,11 +13,14 @@ const HOUR = 3_600_000;
  * - ticket SLAs: new > 2 h raises the reply task to urgent; waiting/open > 24 h escalates to the manager;
  * - low stock and missing photos (catches changes made outside the admin, e.g. a database import);
  * - expired payment reservations;
+ * - Azania Pay Later settlements past their 24 h due time;
  * - closes tasks whose record already moved on (safety net for any missed hook).
  */
 export async function sweepTasks(now = new Date()) {
-  const out = { expired: 0, escalated: 0, stock: 0, closed: 0 };
+  const out = { expired: 0, escalated: 0, stock: 0, closed: 0, settlementsOverdue: 0 };
   out.expired = await releaseExpiredReservations().catch(() => 0);
+  // Azania settles each completed Pay Later loan within 24 h: past due → OVERDUE + Finance task.
+  out.settlementsOverdue = await markOverdueSettlements(now).catch(() => 0);
 
   const stale = await prisma.ticket.findMany({
     where: {

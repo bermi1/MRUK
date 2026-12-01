@@ -80,13 +80,13 @@ describe('catalogue AI with Pay Later off', () => {
   const noPayLater = (s: string) => expect(s).not.toMatch(/\/mo|month|pay later|salary|instal|azania/i);
 
   it('verdict leaves out monthly prices', () => {
-    expect(compareVerdict(items, 12).text).toMatch(/\/mo over 12 months/);
-    noPayLater(compareVerdict(items, 12, false).text);
+    expect(compareVerdict(items, 3).text).toMatch(/\/mo over 3 months/);
+    noPayLater(compareVerdict(items, 3, false).text);
   });
 
   it('monthly and Pay Later questions get full prices only', () => {
-    for (const q of ['What is the monthly price?', 'Can I pay later with Azania?', 'Instalments over 6 months?']) {
-      const a = answerFromCatalogue(q, items, 6, [], false);
+    for (const q of ['What is the monthly price?', 'Can I pay later with Azania?', 'Instalments over 2 months?']) {
+      const a = answerFromCatalogue(q, items, 2, [], false);
       expect(a.grounded).toBe(true);
       noPayLater(a.text);
       expect(a.text).toContain('TZS 300,000');
@@ -94,8 +94,8 @@ describe('catalogue AI with Pay Later off', () => {
   });
 
   it('value answers keep the price but not the monthly line', () => {
-    expect(answerFromCatalogue('Which is best value?', items, 12).text).toMatch(/Pay Later/);
-    const a = answerFromCatalogue('Which is best value?', items, 12, [], false);
+    expect(answerFromCatalogue('Which is best value?', items, 3).text).toMatch(/Pay Later/);
+    const a = answerFromCatalogue('Which is best value?', items, 3, [], false);
     noPayLater(a.text);
     expect(a.text).toMatch(/Best value: Mini speaker/);
   });

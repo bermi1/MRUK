@@ -1,3 +1,4 @@
+import { MAX_ADVANCE_TERM } from '@bt/core';
 import Link from 'next/link';
 import type { BrandView, CategoryView, ProductView } from '@/lib/types';
 import type { MessageKey } from '@/lib/i18n';
@@ -337,7 +338,7 @@ export function SkywoodHome(props: {
                     <div className="sw-offer-price">
                       <b>{fmt(p.dealPrice)}</b>
                       <s>{fmt(p.price)}</s>
-                      {perMonth && <span>{perMonth.replace('{amount}', fmt(p.dealPrice / 12))}</span>}
+                      {perMonth && <span>{perMonth.replace('{amount}', fmt(p.dealPrice / MAX_ADVANCE_TERM))}</span>}
                     </div>
                     {p.stock > 0 && <AddButton brand="skywood" id={p.id} name={p.name} className="sw-offer-add" />}
                   </div>
@@ -371,7 +372,7 @@ export function SkywoodHome(props: {
               </ul>
               <p className="sw-story-price">
                 {fmt(focus.price)}
-                {payLater && <em>{t('orPerMonth', { amount: fmt(focus.price / 12) })}</em>}
+                {payLater && <em>{t('orPerMonth', { amount: fmt(focus.price / MAX_ADVANCE_TERM) })}</em>}
               </p>
               <div className="sw-story-cta">
                 <Link href={`${b}/p/${focus.id}`} className="sw-btn">
@@ -417,7 +418,7 @@ export function SkywoodHome(props: {
                   <div className="sw-set-price">
                     <s>{fmt(d.was)}</s>
                     <b>{fmt(d.now)}</b>
-                    {payLater && <span>{t('orPerMonth', { amount: fmt(d.now / 12) })}</span>}
+                    {payLater && <span>{t('orPerMonth', { amount: fmt(d.now / MAX_ADVANCE_TERM) })}</span>}
                   </div>
                   <AddBundleButton brand="skywood" ids={d.items.map((p) => p.id)} className="sw-btn sw-btn-sm" />
                 </div>

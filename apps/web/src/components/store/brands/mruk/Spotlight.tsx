@@ -1,4 +1,5 @@
 'use client';
+import { MAX_ADVANCE_TERM } from '@bt/core';
 import { useState } from 'react';
 import Link from 'next/link';
 import { fmt } from '@/lib/format';
@@ -46,7 +47,7 @@ export function Spotlight({ slides, labels, kicker, nav }: { slides: HeroSlideVi
         {s.showPrice && (
           <p className="mv-story-price">
             <b>{fmt(s.price)}</b>
-            {labels.perMonth && <span>{fill(labels.perMonth, { amount: fmt(s.price / 12) })}</span>}
+            {labels.perMonth && <span>{fill(labels.perMonth, { amount: fmt(s.price / MAX_ADVANCE_TERM) })}</span>}
           </p>
         )}
         <div className="mx-row">

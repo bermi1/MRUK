@@ -24,7 +24,7 @@ export const ROLE_DEFS: readonly RoleDef[] = [
     id: 'finance',
     name: 'Finance',
     description: 'Approves payments, issues and settles invoices, Pay Later decisions, payment queries from customers.',
-    permissions: ['dashboard', 'orders', 'payments.approve', 'advance', 'advance.write', 'invoices', 'invoices.write', 'customers', 'reports', 'tickets', 'tickets.write'],
+    permissions: ['dashboard', 'orders', 'payments.approve', 'advance', 'advance.write', 'invoices', 'invoices.write', 'customers', 'reports', 'loans', 'tickets', 'tickets.write'],
   },
   {
     id: 'orderdesk',

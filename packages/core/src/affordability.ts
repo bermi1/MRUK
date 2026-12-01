@@ -1,3 +1,4 @@
+import { ADVANCE_TERMS } from './instalments';
 /**
  * Affordability rule (MASTER_PROMPT): block an application if the monthly
  * instalment is more than one third of net salary.
@@ -37,7 +38,7 @@ export function isAffordable(instalment: number, netSalary: number): boolean {
 }
 
 /** Shortest term (from the allowed list) whose instalment fits the salary, or null. */
-export function shortestAffordableTerm(total: number, netSalary: number, terms: readonly number[] = [3, 6, 12]): number | null {
+export function shortestAffordableTerm(total: number, netSalary: number, terms: readonly number[] = ADVANCE_TERMS): number | null {
   for (const t of [...terms].sort((a, b) => a - b)) {
     if (isAffordable(Math.round(total / t), netSalary)) return t;
   }

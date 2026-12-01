@@ -8,7 +8,7 @@ export async function GET() {
   if (!c) return new NextResponse('Sign in first', { status: 401 });
   const orders = await prisma.order.findMany({
     where: { OR: [{ customerId: c.id }, { contactPhone: c.phone }] },
-    include: { items: true, events: true, payments: { select: { method: true, amount: true, status: true, createdAt: true } }, advance: { select: { termMonths: true, monthly: true, total: true, status: true, employer: true, nidaLast4: true, accountLast4: true, createdAt: true } } },
+    include: { items: true, events: true, payments: { select: { method: true, amount: true, status: true, createdAt: true } }, advance: { select: { termMonths: true, monthly: true, total: true, status: true, employer: true, nidaLast4: true, accountLast4: true, createdAt: true } }, advanceLoan: { select: { amount: true, cashAmount: true, tenorMonths: true, status: true, loanId: true, cbsReference: true, loanInterest: true, outstandingAmount: true, accountLast4: true, requestedAt: true, completedAt: true } } },
   });
   const tickets = await prisma.ticket.findMany({ where: { phone: c.phone }, include: { messages: { where: { internal: false } } } });
   const subscriptions = await prisma.subscriber.findMany({

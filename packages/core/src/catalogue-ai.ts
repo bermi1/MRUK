@@ -7,6 +7,7 @@
  * only ever given the facts retrieved here.
  */
 import { fmtTZS } from './money';
+import { MAX_ADVANCE_TERM } from './instalments';
 import { LOW_STOCK } from './pricing';
 
 export interface ProductFacts {
@@ -110,7 +111,7 @@ export interface Verdict {
 
 /** Deterministic verdict from catalogue fields only. */
 /** `payLater: false` (switch off for the brand) leaves out monthly prices and Pay Later entirely. */
-export function compareVerdict(items: ProductFacts[], months = 12, payLater = true): Verdict {
+export function compareVerdict(items: ProductFacts[], months = MAX_ADVANCE_TERM, payLater = true): Verdict {
   if (!items.length) throw new Error('Nothing to compare');
   const bestValue = [...items].sort((a, b) => a.price - b.price)[0]!;
   const bestOverall = [...items].sort((a, b) => b.features.length - a.features.length || b.price - a.price)[0]!;
@@ -137,7 +138,7 @@ export interface GroundedAnswer {
  * Answer a free-text question about specific products using only their data.
  * Returns grounded=false with the support fallback when the data can't answer.
  */
-export function answerFromCatalogue(question: string, items: ProductFacts[], months = 12, policies: PolicyFact[] = [], payLater = true): GroundedAnswer {
+export function answerFromCatalogue(question: string, items: ProductFacts[], months = MAX_ADVANCE_TERM, policies: PolicyFact[] = [], payLater = true): GroundedAnswer {
   const q = question.toLowerCase();
   const toks = expand(tokenize(question));
   if (!items.length || !toks.length) return { grounded: false, text: SUPPORT_FALLBACK, sources: [] };
@@ -149,7 +150,7 @@ export function answerFromCatalogue(question: string, items: ProductFacts[], mon
   if (/(monthly|salary|instal|per month|\/mo)/.test(q)) {
     return {
       grounded: true,
-      text: `With Pay Later over ${months} months: ${items.map((p) => `${p.model} ${fmtTZS(p.price / months)}/mo`).join(', ')}. Terms of 3, 6 or 12 months are available, subject to Azania Bank approval.`,
+      text: `With Pay Later over ${months} months: ${items.map((p) => `${p.model} ${fmtTZS(p.price / months)}/mo`).join(', ')}. Terms of 1, 2 or 3 months are available, subject to Azania Bank approval.`,
       sources: src(items),
     };
   }

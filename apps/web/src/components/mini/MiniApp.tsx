@@ -16,6 +16,7 @@ import {
   monthlyInstalment,
   REGIONS,
   stockState,
+  MAX_ADVANCE_TERM,
 } from '@bt/core';
 import { placeMiniOrderAction, type MiniOrderResult } from '@/app/actions/mini';
 import { BackspaceIcon, CloseIcon } from '@/components/icons';
@@ -79,7 +80,7 @@ export function MiniApp({ customer, brands }: { customer: MiniCustomer; brands: 
   const [brandKey, setBrandKey] = useState<BrandKey>(keys[0] ?? 'mruk');
   const [cat, setCat] = useState('all');
   const [pid, setPid] = useState<string | null>(null);
-  const [months, setMonths] = useState<number>(12);
+  const [months, setMonths] = useState<number>(3);
   const [region, setRegion] = useState<string>(DEFAULT_REGION);
   const [consents, setConsents] = useState<[boolean, boolean]>([false, false]);
   const [pin, setPin] = useState('');
@@ -212,7 +213,7 @@ export function MiniApp({ customer, brands }: { customer: MiniCustomer; brands: 
                 type="button"
                 className="mn-card"
                 aria-disabled={disabled}
-                aria-label={`${p.name}, ${fmtTZS(monthlyInstalment(p.price, 12))} a month${!fits ? ', above your Salary Advance limit' : p.stock <= 0 ? ', out of stock' : ''}`}
+                aria-label={`${p.name}, ${fmtTZS(monthlyInstalment(p.price, MAX_ADVANCE_TERM))} a month${!fits ? ', above your Salary Advance limit' : p.stock <= 0 ? ', out of stock' : ''}`}
                 onClick={() => {
                   if (disabled) return;
                   setPid(p.id);
@@ -236,7 +237,7 @@ export function MiniApp({ customer, brands }: { customer: MiniCustomer; brands: 
                     {stockText(p.stock)}
                   </span>
                   <span className="mo" style={{ display: 'block' }}>
-                    {fmtTZS(monthlyInstalment(p.price, 12))}/mo
+                    {fmtTZS(monthlyInstalment(p.price, MAX_ADVANCE_TERM))}/mo
                   </span>
                 </span>
               </button>
@@ -244,7 +245,7 @@ export function MiniApp({ customer, brands }: { customer: MiniCustomer; brands: 
           })}
           {!grid.length && <div className="mn-empty">No products in this category yet.</div>}
           <p className="mn-note" style={{ gridColumn: '1 / -1', padding: '8px 0 0' }}>
-            Monthly prices shown over 12 months. Items above your pre-approved limit can&apos;t be bought on Salary Advance here.
+            Monthly prices shown over 3 months, before Azania Bank interest. Items above your pre-approved limit can&apos;t be bought on Salary Advance here.
           </p>
         </div>
       </div>
@@ -293,7 +294,7 @@ export function MiniApp({ customer, brands }: { customer: MiniCustomer; brands: 
               const ok = assessAffordability(amt, customer.netSalary).status === 'within';
               return (
                 <button key={m} type="button" className="mn-term" aria-pressed={months === m} disabled={!ok} onClick={() => setMonths(m)}>
-                  <div className="m">{m} months</div>
+                  <div className="m">{m === 1 ? '1 month' : `${m} months`}</div>
                   <div className="a">{fmtTZS(amt)}</div>
                   {!ok && <div className="x">Above 1/3 of salary</div>}
                 </button>

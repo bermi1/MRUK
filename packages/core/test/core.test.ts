@@ -112,21 +112,23 @@ describe('phone', () => {
 
 describe('instalments', () => {
   it('validates terms', () => {
+    expect(isAdvanceTerm(1)).toBe(true);
     expect(isAdvanceTerm(3)).toBe(true);
-    expect(isAdvanceTerm(12)).toBe(true);
+    expect(isAdvanceTerm(6)).toBe(false);
+    expect(isAdvanceTerm(12)).toBe(false);
     expect(isAdvanceTerm(9)).toBe(false);
   });
   it('computes monthly instalments', () => {
-    expect(monthlyInstalment(2450000, 12)).toBe(204167);
+    expect(monthlyInstalment(2450000, 3)).toBe(816667);
     expect(() => monthlyInstalment(100, 0)).toThrow();
   });
   it('builds a schedule that sums exactly to the total', () => {
-    const s = buildSchedule(2450000, 12, new Date(Date.UTC(2026, 9, 7)));
-    expect(s).toHaveLength(12);
+    const s = buildSchedule(2450000, 3, new Date(Date.UTC(2026, 9, 7)));
+    expect(s).toHaveLength(3);
     expect(s.reduce((a, x) => a + x.amount, 0)).toBe(2450000);
     expect(s[0]!.dueDate.toISOString().slice(0, 10)).toBe('2026-11-25');
-    expect(s[11]!.dueDate.toISOString().slice(0, 10)).toBe('2027-10-25');
-    expect(s[11]!.amount).toBe(2450000 - 204167 * 11);
+    expect(s[2]!.dueDate.toISOString().slice(0, 10)).toBe('2027-01-25');
+    expect(s[2]!.amount).toBe(2450000 - 816667 * 2);
   });
   it('first deduction rolls over the year', () => {
     expect(firstDeductionDate(new Date(Date.UTC(2026, 11, 30))).toISOString().slice(0, 10)).toBe('2027-01-25');
@@ -163,7 +165,8 @@ describe('affordability', () => {
     expect(assessAffordability(900_000, 1_000_000).meter).toBe(100);
   });
   it('finds the shortest affordable term', () => {
-    expect(shortestAffordableTerm(2_450_000, 1_000_000)).toBe(12);
+    expect(shortestAffordableTerm(300_000, 1_000_000)).toBe(1);
+    expect(shortestAffordableTerm(2_450_000, 1_000_000)).toBeNull();
     expect(shortestAffordableTerm(900_000, 1_000_000)).toBe(3);
     expect(shortestAffordableTerm(9_000_000, 300_000)).toBeNull();
   });
@@ -295,9 +298,9 @@ describe('salary advance', () => {
     expect(normaliseNida('123')).toBeNull();
   });
   it('produces 8 key terms', () => {
-    const t = contractTerms(12, 'TZS 204,167', '25 Nov 2026');
+    const t = contractTerms(3, 'TZS 816,667', '25 Nov 2026');
     expect(t).toHaveLength(8);
-    expect(t[1]).toContain('12 equal monthly instalments of TZS 204,167');
+    expect(t[1]).toContain('3 equal monthly instalments of TZS 816,667');
   });
   it('checks typed signatures', () => {
     expect(signatureMatches('Neema Mushi', 'Neema Mushi')).toBe(true);
@@ -349,7 +352,7 @@ describe('catalogue AI', () => {
   });
   it('answers value, monthly, stock and feature questions from data', () => {
     expect(answerFromCatalogue('Which is best value?', fridges).text).toContain('Best value: Single Door Refrigerator');
-    expect(answerFromCatalogue('What is the monthly cost?', fridges, 6).text).toContain('over 6 months');
+    expect(answerFromCatalogue('What is the monthly cost?', fridges, 2).text).toContain('over 2 months');
     expect(answerFromCatalogue('Is it in stock?', fridges).text).toContain('only 3 left');
     const power = answerFromCatalogue('Which uses less power?', fridges);
     expect(power.grounded).toBe(true);
@@ -367,7 +370,7 @@ describe('catalogue AI', () => {
   });
   it('falls back to policy facts', () => {
     const pol = [{ id: 'delivery', topic: 'delivery', text: 'Dar es Salaam next day; other regions 2–4 days.' }];
-    expect(answerFromCatalogue('delivery time to Mwanza', fridges, 12, pol)).toMatchObject({ grounded: true, sources: ['delivery'] });
+    expect(answerFromCatalogue('delivery time to Mwanza', fridges, 3, pol)).toMatchObject({ grounded: true, sources: ['delivery'] });
   });
   it('builds a grounded prompt containing only supplied facts', () => {
     const p = groundedPrompt('Compare', { products: fridges });
@@ -385,7 +388,7 @@ describe('catalogue AI', () => {
     expect(compareVerdict(items).bestValue.model).toBe(cheapest.model);
     const value = answerFromCatalogue('Which is best value?', items).text;
     expect(value).toContain('TZS 850,000 (flash deal, was TZS 1,000,000)');
-    expect(answerFromCatalogue('monthly price?', [deal], 12).text).toContain(`${fmtTZS(850_000 / 12)}/mo`);
+    expect(answerFromCatalogue('monthly price?', [deal], 3).text).toContain(`${fmtTZS(850_000 / 3)}/mo`);
     const prompt = groundedPrompt('Compare', { products: items });
     expect(prompt).toContain('"priceTZS":850000,"listPriceTZS":1000000');
     expect(prompt.match(/listPriceTZS/g)).toHaveLength(2); // the rule line + the one deal only

@@ -3,7 +3,9 @@
 | Data | Where | Retention | Notes |
 |---|---|---|---|
 | Orders, order items, invoices, payments | Order, OrderItem, Invoice, Payment | 7 years | Tax law. On account deletion they are unlinked from the customer. |
-| Salary Advance applications, schedules, contracts | SalaryAdvanceApplication, InstalmentSchedule, Contract, storage `contracts/` | Life of plan + 7 years | NIDA, salary and account are AES-256-GCM encrypted at rest. |
+| Pay Later loans (Azania Partner Advance API, web checkout) | AdvanceLoan | Loan term + 7 years (financial records; DEFAULT, confirm with client) | Only the Azania account number is collected: AES-256-GCM encrypted at rest (`accountEnc`), last 4 shown. Plus loan ID, CBS reference, amount, term, bank-returned interest/outstanding, consents and typed signature. No NIDA, employer or salary. The OTP and bank verification token are never stored (token held only in an encrypted 20-minute cookie). |
+| Azania settlement ledger | LoanSettlement | 7 years (reconciliation with Azania statements) | No personal data: amounts, due times, batch day, bank transfer references. |
+| Mini app Salary Advance applications (legacy flow, mini app only) | SalaryAdvanceApplication, InstalmentSchedule, Contract, storage `contracts/` | Life of plan + 7 years | NIDA, salary and account are AES-256-GCM encrypted at rest. To be retired when the mini app moves to the Partner Advance API. |
 | Customer profile | Customer, Address | Until deleted by the customer, or 3 years of inactivity | Self-service delete on the Account page. |
 | Consent records | Customer.consentAt, Order.consentAt, Contract.consents | Same as the record they belong to | |
 | Support tickets and photos | Ticket, TicketMessage, storage `tickets/` | 2 years after resolution | |

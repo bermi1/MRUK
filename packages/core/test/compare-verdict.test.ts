@@ -50,10 +50,10 @@ describe('compare verdict', () => {
   });
 
   it('speaks natural Kiswahili from the same facts', () => {
-    const v = buildVerdict([big, mid], { lang: 'sw', payLater: true, months: 12 });
+    const v = buildVerdict([big, mid], { lang: 'sw', payLater: true, months: 3 });
     expect(v.lang).toBe('sw');
     expect(v.recommendation).toBe('Chagua French Style Refrigerator kwa sifa nyingi zaidi zilizoorodheshwa (4). Chagua Double Door Refrigerator ili uokoe TZS 1,590,000.');
-    expect(v.value).toContain('Thamani bora kwa pesa: Double Door Refrigerator kwa TZS 860,000. Kuanzia TZS 71,667 kwa mwezi kwa miezi 12 kupitia Lipa Baadaye.');
+    expect(v.value).toContain('Thamani bora kwa pesa: Double Door Refrigerator kwa TZS 860,000. Kuanzia TZS 286,667 kwa mwezi kwa miezi 3 kupitia Lipa Baadaye.');
     expect(v.needs[0]!.because).toMatch(/^ina “/);
     expect(v.products[0]!.pros.join(' ')).toContain('Ndiyo pekee yenye');
     expect(v.notSpecified).toContain('hakijaelezwa');
@@ -84,7 +84,7 @@ describe('compare verdict', () => {
 
   it('builds a grounded LLM prompt and rejects LLM output naming unknown products', () => {
     const ref = buildVerdict([big, mid], { lang: 'sw' });
-    const p = verdictPrompt([big, mid], ref, { lang: 'sw', months: 12, payLater: false });
+    const p = verdictPrompt([big, mid], ref, { lang: 'sw', months: 3, payLater: false });
     expect(p).toContain('ONLY this catalogue data');
     expect(p).toContain('haijaelezwa');
     expect(p).toContain('Do not mention monthly prices');

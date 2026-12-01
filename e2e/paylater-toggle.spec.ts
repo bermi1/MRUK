@@ -24,10 +24,10 @@ async function advanceOrders(): Promise<number> {
   }
 }
 
-/** Skywood checkout up to the signing step, with Pay Later chosen while it is still on. */
+/** Skywood checkout up to the Pay Later confirm button (account, SMS code, limit), chosen while it is still on. */
 async function toContract(store: Page) {
   await store.goto(PRODUCT);
-  await store.getByRole('button', { name: '6 months' }).click();
+  await store.getByRole('button', { name: '3 months' }).click();
   await store.getByTestId('buy-now').click();
   await expect(store).toHaveURL(/\/skywood\/checkout/);
   await store.locator('input[name=name]').fill('Neema Mushi');
@@ -35,15 +35,14 @@ async function toContract(store: Page) {
   await store.locator('input[name=address]').fill('Plot 12, Mikocheni B, near the market');
   await store.getByTestId('consent').check();
   await store.getByTestId('place-order').click();
-  await store.locator('input[name=nida]').fill('19900101-12345-00001-23');
-  await store.locator('input[name=employer]').fill('University of Dar es Salaam');
-  await store.locator('input[name=checkNumber]').fill('100311');
-  await store.locator('input[name=account]').fill('015022148821');
-  await store.locator('input[name=salary]').fill('1800000');
-  await store.getByTestId('to-contract').click();
-  await store.getByTestId('signature').fill('Neema Mushi');
-  await store.getByTestId('consent-0').check();
-  await store.getByTestId('consent-1').check();
+  await store.getByTestId('pl-account').fill('0210000999999');
+  await store.getByTestId('pl-send-code').click();
+  await store.getByTestId('pl-otp').fill('123456');
+  await store.getByTestId('pl-verify').click();
+  await expect(store.getByTestId('pl-limit')).toBeVisible();
+  await store.getByTestId('pl-signature').fill('Neema Mushi');
+  await store.getByTestId('pl-consent-0').check();
+  await store.getByTestId('pl-consent-1').check();
 }
 
 test('admin switches Pay Later off for Skywood: no Pay Later anywhere, pay in full only, advance orders refused; on again brings it back', async ({ page, browser, baseURL }) => {
@@ -65,7 +64,7 @@ test('admin switches Pay Later off for Skywood: no Pay Later anywhere, pay in fu
   await expect(page.getByTestId('paylater-status').locator('[data-brand=mruk]')).toHaveAttribute('data-state', 'on');
 
   // The stale checkout page cannot create the advance order: the server re-checks the switch.
-  await store.getByTestId('sign-submit').click();
+  await store.getByTestId('pl-confirm').click();
   await expect(store.getByRole('alert').filter({ hasText: 'Pay Later is not available' })).toBeVisible();
   await expect(store).toHaveURL(/\/skywood\/checkout/);
   expect(await advanceOrders()).toBe(before);
@@ -80,7 +79,7 @@ test('admin switches Pay Later off for Skywood: no Pay Later anywhere, pay in fu
   const options = store.getByRole('radiogroup', { name: 'Payment option' }).getByRole('radio');
   await expect(options).toHaveCount(1);
   await expect(options.first()).toContainText('Pay in full');
-  await expect(store.getByRole('button', { name: '6 months' })).toHaveCount(0);
+  await expect(store.getByRole('button', { name: '3 months' })).toHaveCount(0);
   expect(await pageText(store)).not.toMatch(PL);
 
   // Checkout offers no Pay Later method, even when asked for it in the URL.

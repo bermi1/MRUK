@@ -40,6 +40,7 @@ import { env } from './env';
 import { refreshCatalog } from './catalog';
 import { integrations } from './integrations';
 import { awardOrderPoints, reverseOrderPoints } from './loyalty';
+import { applyPayLaterCancel, assertPayLaterTransition } from './azania-cancel';
 import { payLaterLive } from './paylater';
 import { sign } from './session';
 import { checkOrderStock, checkStock, emitTaskEvent } from './tasks';
@@ -57,7 +58,7 @@ export class CheckoutError extends Error {
 /** Unpaid card / Azania account orders hold stock for 30 minutes. */
 const RESERVATION_MINUTES = 30;
 
-async function nextNumber(tx: Prisma.TransactionClient, key: string, start: number): Promise<number> {
+export async function nextNumber(tx: Prisma.TransactionClient, key: string, start: number): Promise<number> {
   const c = await tx.counter.upsert({ where: { key }, create: { key, value: start }, update: { value: { increment: 1 } } });
   return c.value;
 }
@@ -95,7 +96,7 @@ interface ContactInput {
 }
 
 /** Reserve stock for the cart lines; throws if any line can't be filled. */
-async function reserveStock(tx: Prisma.TransactionClient, brand: BrandKey, lines: { productId: string; qty: number; name: string }[]) {
+export async function reserveStock(tx: Prisma.TransactionClient, brand: BrandKey, lines: { productId: string; qty: number; name: string }[]) {
   for (const l of lines) {
     if (!Number.isInteger(l.qty) || l.qty < 1 || l.qty > 20) throw new CheckoutError('Please update your cart.');
     // Only this brand's live, priced products (never a hidden price-0 draft or the sister brand's stock).
@@ -109,7 +110,7 @@ async function reserveStock(tx: Prisma.TransactionClient, brand: BrandKey, lines
  * Count one use of a discount code for a placed order, atomically: two shoppers cannot both take the
  * last use of a code with a limit, and a code paused meanwhile is refused.
  */
-async function countCodeUse(tx: Prisma.TransactionClient, code: string) {
+export async function countCodeUse(tx: Prisma.TransactionClient, code: string) {
   const n = await tx.$executeRaw`UPDATE "DiscountCode" SET "uses" = "uses" + 1 WHERE "code" = ${code} AND "active" = true AND ("maxUses" IS NULL OR "uses" < "maxUses") AND ("expiresAt" IS NULL OR "expiresAt" > now())`;
   if (n !== 1) throw new CheckoutError(`Discount code ${code} is no longer available. Remove it from your cart and try again.`, 'discount');
 }
@@ -123,13 +124,13 @@ function stockChanged() {
   }
 }
 
-async function restock(tx: Prisma.TransactionClient, orderId: string) {
+export async function restock(tx: Prisma.TransactionClient, orderId: string) {
   const items = await tx.orderItem.findMany({ where: { orderId } });
   for (const i of items) await tx.product.update({ where: { id: i.productId }, data: { stock: { increment: i.qty } } });
   stockChanged();
 }
 
-function validateContact(c: ContactInput) {
+export function validateContact(c: ContactInput) {
   const phone = normalizeTzPhone(c.phone);
   if (!c.name.trim()) throw new CheckoutError('Enter your full name', 'name');
   if (!phone) throw new CheckoutError('Enter a valid Tanzanian phone number (+255…)', 'phone');
@@ -271,7 +272,7 @@ export async function placeAdvanceOrder(brand: BrandKey, input: AdvanceInput, ca
   }
   const total = subtotal - discount + delivery;
   const c = validateContact({ ...input, region });
-  if (!isAdvanceTerm(input.months)) throw new CheckoutError('Choose a 3, 6 or 12 month term', 'months');
+  if (!isAdvanceTerm(input.months)) throw new CheckoutError('Choose a 1, 2 or 3 month term', 'months');
   const nida = normaliseNida(input.nida);
   if (!nida) throw new CheckoutError('Enter your 20-digit NIDA number', 'nida');
   if (!input.employer.trim()) throw new CheckoutError('Enter your employer', 'employer');
@@ -380,11 +381,11 @@ export async function placeAdvanceOrder(brand: BrandKey, input: AdvanceInput, ca
   return { number: order.number, contract: cno };
 }
 
-function brandName(b: string) {
+export function brandName(b: string) {
   return b === 'skywood' ? 'Skywood' : 'Mr UK';
 }
 
-async function notifyCustomer(phone: string, text: string) {
+export async function notifyCustomer(phone: string, text: string) {
   try {
     await integrations.sms.send(phone, text);
   } catch {
@@ -392,7 +393,7 @@ async function notifyCustomer(phone: string, text: string) {
   }
 }
 
-async function issueInvoice(tx: Prisma.TransactionClient, orderId: string, amount: number, status: 'issued' | 'paid') {
+export async function issueInvoice(tx: Prisma.TransactionClient, orderId: string, amount: number, status: 'issued' | 'paid') {
   const existing = await tx.invoice.findFirst({ where: { orderId, status: { not: 'void' } } });
   if (existing) {
     // An edited order (Order desk) changes the amount of an invoice not yet paid.
@@ -481,11 +482,15 @@ export async function transitionOrder(number: string, to: OrderStatus, actor: st
     if (received.amount !== o.total) throw new Error(`The amount must be the full order total, ${fmtTZS(o.total)}`);
     if (received.via === 'bank_transfer' && !received.reference) throw new Error('Enter the bank transfer reference');
   }
-  if (o.paymentMethod === 'salary_advance' && o.status === 'bank_review' && (to === 'approved' || to === 'rejected')) {
+  const payLaterLoan = o.paymentMethod === 'salary_advance' && o.status === 'bank_review' ? await assertPayLaterTransition(o.id, to) : false;
+  if (!payLaterLoan && o.paymentMethod === 'salary_advance' && o.status === 'bank_review' && (to === 'approved' || to === 'rejected')) {
     throw new Error('Approve or reject Salary Advance orders from the Salary Advance page');
   }
+  let reversal: Awaited<ReturnType<typeof applyPayLaterCancel>> = null;
   if (to === 'bank_review' && o.paymentMethod !== 'salary_advance') throw new Error('Only Salary Advance orders go to bank review');
   await prisma.$transaction(async (tx) => {
+    // Pay Later (Azania Partner Advance): cancellation policy (DRAFT) — completed loan → reversal due.
+    if (to === 'cancelled' && o.paymentMethod === 'salary_advance') reversal = await applyPayLaterCancel(tx, o, actor);
     const r = await tx.order.updateMany({ where: { id: o.id, status: o.status }, data: { status: to, reservedUntil: null } });
     if (r.count !== 1) throw new Error('Order changed meanwhile, reload and try again');
     await tx.orderEvent.create({ data: { orderId: o.id, status: to, note, actor } });
@@ -511,6 +516,11 @@ export async function transitionOrder(number: string, to: OrderStatus, actor: st
       await tx.payment.updateMany({ where: { orderId: o.id, status: 'pending' }, data: { status: 'captured', reference: 'STAFF-CONFIRMED' } });
       await issueInvoice(tx, o.id, o.total, 'paid');
     }
+    if (to === 'delivered' && o.paymentMethod === 'salary_advance') {
+      // Pay Later split: the cash part is collected on delivery.
+      const cash = await tx.payment.updateMany({ where: { orderId: o.id, method: 'cash', status: 'pending' }, data: { status: 'captured', reference: 'CASH-ON-DELIVERY' } });
+      if (cash.count) await issueInvoice(tx, o.id, o.total, 'paid');
+    }
     if (to === 'delivered' && o.paymentMethod === 'pay_on_delivery') {
       await tx.payment.updateMany({ where: { orderId: o.id, status: 'pending' }, data: { status: 'captured', reference: 'POD-CASH' } });
       await issueInvoice(tx, o.id, o.total, 'paid');
@@ -520,6 +530,8 @@ export async function transitionOrder(number: string, to: OrderStatus, actor: st
     }
   });
   await emitTaskEvent({ type: 'order.status', brand: o.brandKey, number: o.number, from: o.status as OrderStatus, to, staffConfirmed: staffConfirmed(o.paymentMethod) }, actor);
+  // After the order event (which closes the order's open tasks): Finance reverses the loan.
+  if (reversal) await emitTaskEvent(reversal, actor);
   if (releasesStock(to)) await checkOrderStock(o.id);
   // Loyalty (DEFAULT rules, server/loyalty.ts): earn on delivery, reverse on cancel/reject. Never blocks the order change.
   try {

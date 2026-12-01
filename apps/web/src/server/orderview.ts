@@ -8,7 +8,7 @@ import { currentCustomer, verifySigned } from './session';
 export async function loadOrder(number: string) {
   return prisma.order.findUnique({
     where: { number: normaliseOrderNumber(number) },
-    include: { items: true, events: { orderBy: { at: 'asc' } }, advance: { include: { schedule: { orderBy: { n: 'asc' } }, contract: true } }, invoices: { where: { status: { not: 'void' } } } },
+    include: { items: true, events: { orderBy: { at: 'asc' } }, advance: { include: { schedule: { orderBy: { n: 'asc' } }, contract: true } }, advanceLoan: { select: { status: true, amount: true, cashAmount: true, tenorMonths: true, loanId: true, cbsReference: true, loanInterest: true, outstandingAmount: true, accountLast4: true } }, invoices: { where: { status: { not: 'void' } } } },
   });
 }
 

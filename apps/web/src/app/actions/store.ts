@@ -5,14 +5,15 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { prisma } from '@bt/db';
-import { isPaymentMethod, normalizeTzPhone, sameCategory, type VerdictView } from '@bt/core';
+import { isAdvanceTerm, isPaymentMethod, MAX_ADVANCE_TERM, normalizeTzPhone, sameCategory, type VerdictView } from '@bt/core';
 import type { ActionResult } from '@/lib/types';
 import { AuthError, requestOtp, verifyOtp } from '@/server/auth';
 import { COMPARE_MAX, addToCart, clearCompare, compareTwo, getCart, restartCompare, setQty, toggleCompare, updateCartSettings } from '@/server/cart';
 import { getProducts, getProductsLive, isBrandKey } from '@/server/catalog';
 import { payLaterOn } from '@/server/paylater';
 import { LOCALE_COOKIE } from '@/server/locale';
-import { capturePayment, CheckoutError, confirmationPath, confirmationToken, placeAdvanceOrder, placeOrder } from '@/server/orders';
+import { capturePayment, CheckoutError, confirmationPath, confirmationToken, placeOrder } from '@/server/orders';
+import { PayLaterError, placePayLaterOrder, startPayLater, verifyPayLaterOtp } from '@/server/azania-advance';
 import { clientIp, limit, RateLimitError } from '@/server/ratelimit';
 import { CUSTOMER_COOKIE, currentCustomer, endSession, verifySigned } from '@/server/session';
 import { aiAnswer, aiCompareVerdict, aiTips, createTicket } from '@/server/support';
@@ -150,29 +151,57 @@ export async function placeOrderAction(brand: string, input: unknown): Promise<A
   }
 }
 
-const advanceZ = contactZ.extend({
-  months: z.number().int(),
-  nida: z.string().trim().min(10, 'Enter your NIDA number').max(30),
-  employer: z.string().trim().min(2, 'Enter your employer').max(160),
-  checkNumber: z.string().trim().min(1, 'Enter your check / employee number').max(40),
-  jobTitle: z.string().trim().max(120).default(''),
-  netSalary: z.number().int().min(1, 'Enter your net monthly salary').max(1_000_000_000),
-  account: z.string().trim().min(10, 'Enter your Azania Bank salary account number').max(24),
+// Pay Later (Azania Partner Advance API) --------------------------------------------------
+
+function plFail(e: unknown): { ok: false; error: string; field?: string; code?: string; attemptsLeft?: number } {
+  if (e instanceof PayLaterError || (e instanceof Error && e.name === 'PayLaterError')) {
+    const x = e as PayLaterError;
+    return { ok: false, error: x.message, field: x.field, code: x.code, attemptsLeft: x.attemptsLeft };
+  }
+  return fail(e);
+}
+
+export async function payLaterStartAction(brand: string, account: unknown): Promise<ActionResult<{ account: string; resendIn: number; attemptsLeft: number }>> {
+  try {
+    const b = brandZ.parse(brand) as 'mruk' | 'skywood';
+    return { ok: true, data: await startPayLater(b, z.string().trim().max(32).parse(account)) };
+  } catch (e) {
+    return plFail(e);
+  }
+}
+
+export async function payLaterVerifyAction(brand: string, otp: unknown): Promise<ActionResult<{ account: string; limit: number }>> {
+  try {
+    const b = brandZ.parse(brand) as 'mruk' | 'skywood';
+    return { ok: true, data: await verifyPayLaterOtp(b, z.string().trim().max(8).parse(otp)) };
+  } catch (e) {
+    return plFail(e);
+  }
+}
+
+const payLaterZ = contactZ.extend({
+  loanAmount: z.number().int().min(1).max(1_000_000_000),
+  tenorMonths: z.number().int(),
+  expectedTotal: z.number().int().min(0).max(10_000_000_000),
   signature: z.string().trim().min(4, 'Type your full name to sign').max(120),
   consents: z.tuple([z.boolean(), z.boolean()]),
+  consent: z.literal(true, { errorMap: () => ({ message: 'Please accept the privacy notice to continue' }) }),
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9-]{16,64}$/),
   channel: z.enum(['web', 'app']).default('web'),
 });
 
-export async function placeAdvanceOrderAction(brand: string, input: unknown): Promise<ActionResult<{ redirect: string }>> {
+/** Confirm: books the Azania loan. Idempotent per confirm click (idempotencyKey) and per order. */
+export async function payLaterConfirmAction(brand: string, input: unknown): Promise<ActionResult<{ redirect: string; status: 'COMPLETED' | 'UNKNOWN' }>> {
   try {
     const b = brandZ.parse(brand) as 'mruk' | 'skywood';
-    const d = advanceZ.parse(input);
+    const d = payLaterZ.parse(input);
+    await limit('checkout', 10, 10 * 60, normalizeTzPhone(d.phone) ?? d.phone);
     const customer = await currentCustomer();
-    const r = await placeAdvanceOrder(b, { ...d, region: '', customerId: customer?.id, signerIp: await clientIp() });
+    const r = await placePayLaterOrder(b, { ...d, address: d.address, customerId: customer?.id }, await clientIp());
     revalidatePath(`/${b}`, 'layout');
-    return { ok: true, data: { redirect: confirmationPath(b, r.number) } };
+    return { ok: true, data: { redirect: confirmationPath(b, r.number), status: r.status } };
   } catch (e) {
-    return fail(e);
+    return plFail(e);
   }
 }
 
@@ -287,7 +316,7 @@ export async function aiVerdictAction(brand: string, ids: string[], months: numb
     const items = await getProductsLive(b, z.array(idZ).min(1).max(COMPARE_MAX).parse(ids));
     if (!items.length) return { ok: false, error: l === 'sw' ? 'Ongeza bidhaa za kulinganisha kwanza' : 'Add products to compare first' };
     if (!sameCategory(items.map((i) => ({ category: i.view.cat })))) return { ok: false, error: l === 'sw' ? 'Linganisha bidhaa za aina moja tu.' : 'Compare products from one category only.' };
-    const r = await aiCompareVerdict(items, { lang: l, months: [3, 6, 12].includes(months) ? months : 12, payLater: await payLaterOn(b) });
+    const r = await aiCompareVerdict(items, { lang: l, months: isAdvanceTerm(months) ? months : MAX_ADVANCE_TERM, payLater: await payLaterOn(b) });
     return { ok: true, data: { verdict: r.v, source: r.source } };
   } catch (e) {
     return fail(e);
@@ -298,7 +327,7 @@ export async function aiAskAction(brand: string, ids: string[], question: string
   try {
     const b = brandZ.parse(brand) as 'mruk' | 'skywood';
     const items = await productsByIds(b, z.array(idZ).min(1).max(3).parse(ids));
-    const r = await aiAnswer(items, z.string().trim().min(2, 'Type a question').max(300).parse(question), [3, 6, 12].includes(months) ? months : 12, await payLaterOn(b));
+    const r = await aiAnswer(items, z.string().trim().min(2, 'Type a question').max(300).parse(question), isAdvanceTerm(months) ? months : MAX_ADVANCE_TERM, await payLaterOn(b));
     return { ok: true, data: { text: r.text } };
   } catch (e) {
     return fail(e);

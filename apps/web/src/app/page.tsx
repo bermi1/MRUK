@@ -1,3 +1,4 @@
+import { MAX_ADVANCE_TERM } from '@bt/core';
 import Link from 'next/link';
 import { PImg } from '@/components/store/PImg';
 import { fmt } from '@/lib/format';
@@ -139,7 +140,7 @@ export default async function Landing() {
               IN PARTNERSHIP WITH AZANIA BANK
             </div>
             <h2>Take it home today. Pay from your salary.</h2>
-            <p>Choose Pay Later at checkout and spread the cost over 3, 6 or 12 months. Track what&apos;s paid and what&apos;s left in the app. Approval by Azania Bank.</p>
+            <p>Choose Pay Later at checkout and spread the cost over 1, 2 or 3 months with a short loan from Azania Bank, repaid from your salary. Enter your Azania account number and the SMS code to see your limit; anything above it is paid in cash on delivery.</p>
             <ol className="l-steps">
               {['Pick a product', 'Azania Bank approves', 'Pay monthly'].map((t, i) => (
                 <li key={t}>
@@ -203,7 +204,7 @@ export default async function Landing() {
                     </div>
                     <div style={{ fontSize: 17, fontWeight: 600, marginTop: 2 }}>{p.name}</div>
                     <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>
-                      {fmt(p.price)} {pl[p.brand].enabled && <span style={{ color: '#0078B4', fontSize: 12, fontWeight: 500 }}>· {fmt(p.price / 12)}/mo</span>}
+                      {fmt(p.price)} {pl[p.brand].enabled && <span style={{ color: '#0078B4', fontSize: 12, fontWeight: 500 }}>· {fmt(p.price / MAX_ADVANCE_TERM)}/mo</span>}
                     </div>
                   </div>
                   <span className="icon-btn" style={{ background: BRAND_COLOR[p.brand] === '#8A6A2F' ? '#111216' : '#1D2366', color: '#fff' }}>

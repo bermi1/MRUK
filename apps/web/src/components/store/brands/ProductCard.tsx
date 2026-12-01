@@ -1,3 +1,4 @@
+import { MAX_ADVANCE_TERM } from '@bt/core';
 import Link from 'next/link';
 import type { ProductView } from '@/lib/types';
 import { fmt } from '@/lib/format';
@@ -51,7 +52,7 @@ export function ProductCard({ p, brand, badge, was, price, perMonth, inCompare }
               {fmt(now)}
               {old && old > now && <s>{fmt(old)}</s>}
             </div>
-            {perMonth && <div className="pc-mo">{perMonth.replace('{amount}', fmt(now / 12))}</div>}
+            {perMonth && <div className="pc-mo">{perMonth.replace('{amount}', fmt(now / MAX_ADVANCE_TERM))}</div>}
           </div>
           {p.stock > 0 && <AddButton brand={brand} id={p.id} name={p.name} className="pc-add" label={<PlusIcon size={18} strokeWidth={1.8} />} />}
         </div>

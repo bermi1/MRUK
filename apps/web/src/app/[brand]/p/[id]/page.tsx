@@ -19,7 +19,7 @@ import { productLabel, publicUrl } from '@/lib/site';
 import { breadcrumbLd, graph, pageMeta, productDescription, productLd, productTitle } from '@/server/seo';
 import { payLaterOn } from '@/server/paylater';
 import { CompareSimilar } from '@/components/store/pdp/CompareSimilar';
-import { cleanSpecs, deliveryFee, featureFacts, FREE_DELIVERY_THRESHOLD, highlights, REGIONS } from '@bt/core';
+import { cleanSpecs, deliveryFee, featureFacts, FREE_DELIVERY_THRESHOLD, highlights, REGIONS, MAX_ADVANCE_TERM } from '@bt/core';
 
 /** Server-side title, description, canonical and OG/Twitter card (image, model, name, price in TZS). */
 export async function generateMetadata({ params }: { params: Promise<{ brand: string; id: string }> }): Promise<Metadata> {
@@ -206,7 +206,7 @@ export default async function ProductPage({ params }: { params: Promise<{ brand:
         <div className="pdx-prose">
           <p>{t('pdPlLead')}</p>
           <p className="monthly" style={{ fontWeight: 600 }}>
-            {t('pdPlFrom', { amount: fmt(p.price / 12) })}
+            {t('pdPlFrom', { amount: fmt(p.price / MAX_ADVANCE_TERM) })}
           </p>
           <Link href={`/${key}/pay-later`} className="pdx-link">
             {t('pdPlLink')} <ArrowRightIcon size={15} />
@@ -337,7 +337,7 @@ export default async function ProductPage({ params }: { params: Promise<{ brand:
         model={p.model}
         image={p.img}
         price={fmt(p.price)}
-        monthly={payLater ? t('orPerMonth', { amount: fmt(p.price / 12) }) : ''}
+        monthly={payLater ? t('orPerMonth', { amount: fmt(p.price / MAX_ADVANCE_TERM) }) : ''}
         stock={p.stock}
         labels={{ addToCart: t('addToCart'), outOfStock: t('outOfStock') }}
       />

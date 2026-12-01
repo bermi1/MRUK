@@ -1,3 +1,4 @@
+import { ADVANCE_TERMS } from '@bt/core';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -65,9 +66,9 @@ export default async function PayLaterPage({ params }: { params: Promise<{ brand
               <p className="pl-calc-t">{t('plExample', { name: example.name })}</p>
               <p className="pl-calc-p">{fmt(example.price)}</p>
               <ul>
-                {[3, 6, 12].map((m) => (
+                {ADVANCE_TERMS.map((m) => (
                   <li key={m}>
-                    <span>{t('months', { n: m })}</span>
+                    <span>{m === 1 ? t('plxMonth1') : t('months', { n: m })}</span>
                     <b>{t('perMonthShort', { amount: fmt(example.price / m) })}</b>
                   </li>
                 ))}

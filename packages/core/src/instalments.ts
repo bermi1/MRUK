@@ -1,5 +1,7 @@
-/** Salary Advance terms offered in this phase (README: 3/6/12 months). */
-export const ADVANCE_TERMS = [3, 6, 12] as const;
+/** Pay Later (Azania Partner Advance) tenors: 1, 2 or 3 months only (client-confirmed, Dec 2026). */
+export const ADVANCE_TERMS = [1, 2, 3] as const;
+/** Longest tenor: used for "from TZS x a month" teasers (before Azania Bank interest). */
+export const MAX_ADVANCE_TERM = 3;
 export type AdvanceTerm = (typeof ADVANCE_TERMS)[number];
 
 /** Day of month on which salary deductions happen (prototype default). */

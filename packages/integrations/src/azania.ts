@@ -2,7 +2,9 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isAffordable } from '@bt/core';
 
 /**
- * Azania Bank integration. The live API is not yet available, so the mock
+ * Azania Bank mini app (SSO, PIN), Azania account payment and the mini app's Salary Advance
+ * submission. Web checkout Pay Later uses the Partner Advance API instead (azania-advance.ts).
+ * The live API is not yet available, so the mock
  * adapter implements the same contract with deterministic rules. Swapping to
  * the live adapter is configuration only (AZANIA_ADAPTER=live).
  */

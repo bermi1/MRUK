@@ -23,7 +23,7 @@ export default async function Privacy() {
       <h1 className="h1">Privacy notice</h1>
       <p>{controller} {controllerVerb} personal data under the Tanzania Personal Data Protection Act, 2022.</p>
       <h2>What we collect</h2>
-      <p>Your name, phone number, email (optional), delivery region and address, and your orders.{payLater && ' For Pay Later by Azania Bank we also collect your NIDA number, employer, check number, job title, net salary and Azania Bank account number. These bank fields are encrypted at rest and shared only with Azania Bank to assess your application.'}</p>
+      <p>Your name, phone number, email (optional), delivery region and address, and your orders.{payLater && ' For Pay Later by Azania Bank we collect only your Azania Bank account number (encrypted at rest; we show only the last 4 digits) and the loan references Azania Bank returns (loan ID, bank reference, loan amount, term, interest and total to repay). Your account number is sent only to Azania Bank, which texts the verification code to the phone it holds for you. We never see or store that code beyond the check.'}</p>
       <h2>Why</h2>
       <p>To deliver your order, process payment, provide warranty and support, and meet tax obligations. We do not sell your data and do not use it for advertising without your consent.</p>
       <h2>How long</h2>

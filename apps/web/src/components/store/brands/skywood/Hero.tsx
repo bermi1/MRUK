@@ -1,4 +1,5 @@
 'use client';
+import { MAX_ADVANCE_TERM } from '@bt/core';
 import { useState } from 'react';
 import Link from 'next/link';
 import { fmt } from '@/lib/format';
@@ -103,7 +104,7 @@ export function SkywoodHero({ slides, labels, dealsHref }: { slides: HeroSlideVi
               <span className="sw-hero-amt">{fmt(s.price)}</span>
               {labels.perMonth && (
                 <span className="sw-hero-mo">
-                  {fill(labels.perMonth, { amount: fmt(s.price / 12) })} <em>{labels.withAdvance}</em>
+                  {fill(labels.perMonth, { amount: fmt(s.price / MAX_ADVANCE_TERM) })} <em>{labels.withAdvance}</em>
                 </span>
               )}
             </div>

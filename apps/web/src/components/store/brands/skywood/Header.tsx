@@ -1,4 +1,5 @@
 'use client';
+import { MAX_ADVANCE_TERM } from '@bt/core';
 import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -169,7 +170,7 @@ export function SkywoodHeader({ brand, cms, cats, mega, cartCount, compareCount,
                           <PImg src={p.img} alt="" model={p.model} sub={p.sub} size="md" />
                           <span className="sw-panel-name">{p.name}</span>
                           <span className="sw-panel-price">
-                            {fmt(p.price)} {payLater && <em>· {fill(labels.perMonth, { amount: fmt(p.price / 12) })}</em>}
+                            {fmt(p.price)} {payLater && <em>· {fill(labels.perMonth, { amount: fmt(p.price / MAX_ADVANCE_TERM) })}</em>}
                           </span>
                         </Link>
                       ))}
