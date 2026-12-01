@@ -26,8 +26,7 @@ type T = (k: MessageKey, v?: Record<string, string | number>) => string;
 /** Photos from the Mr UK kitchen shoot, each used once. One face only (the hob photo); the pair are hands-only shots of the gas hob in use (the one kitchen product listed). */
 const LIFE = {
   story: '/img/lifestyle/mruk-kitchen-hob.webp',
-  knobs: '/img/lifestyle/mruk-kitchen-hob-knobs.webp',
-  pan: '/img/lifestyle/mruk-kitchen-pan.webp',
+  detail: '/img/lifestyle/mruk-kitchen-hob-detail.webp',
 };
 
 function Head({ kicker, title, action }: { kicker?: string; title: string; action?: React.ReactNode }) {
@@ -273,7 +272,11 @@ export function MrukHome(props: {
       {/* 5 · Kitchen story: products in a real Tanzanian kitchen */}
       <section className="wrap mv7-sec">
         <div className="mv7-story" data-reveal>
-          <img className="mv7-story-main" src={LIFE.story} alt="" loading="lazy" decoding="async" width={1600} height={1200} />
+          {/* One person once: her photo leads, a product-only detail sits as an inset (no second photo of the same model). */}
+          <div className="mv7-story-media">
+            <img className="mv7-story-main" src={LIFE.story} alt="" loading="lazy" decoding="async" width={1600} height={1200} />
+            <img className="mv7-story-inset" src={LIFE.detail} alt="" loading="lazy" decoding="async" width={900} height={900} />
+          </div>
           <div className="mv7-story-copy">
             <p className="mv7-kicker">{t('mxLifeKicker')}</p>
             <h2 className="mv7-h2">{t('mxLifeTitle')}</h2>
@@ -297,10 +300,6 @@ export function MrukHome(props: {
             )}
             <More href={kitchen ? `${b}/c/${kitchen.id}` : `${b}/shop`}>{t('mxLifeCta')}</More>
           </div>
-        </div>
-        <div className="mv7-story-pair" data-reveal>
-          <img src={LIFE.knobs} alt="" loading="lazy" decoding="async" width={1600} height={1200} />
-          <img src={LIFE.pan} alt="" loading="lazy" decoding="async" width={1600} height={1200} />
         </div>
       </section>
 
