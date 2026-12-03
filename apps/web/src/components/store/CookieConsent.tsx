@@ -29,6 +29,8 @@ function save(c: Omit<Consent, 'v' | 'at'>) {
 export interface CookieLabels {
   title: string;
   body: string;
+  /** Short version shown on phones. */
+  short: string;
   policy: string;
   accept: string;
   essential: string;
@@ -80,7 +82,8 @@ export function CookieConsent({ labels, policyHref }: { labels: CookieLabels; po
         <div className="ck-copy">
           <p id="ck-t" className="ck-t">{labels.title}</p>
           <p id="ck-b" className="ck-b">
-            {labels.body}{' '}
+            <span className="ck-long">{labels.body}</span>
+            <span className="ck-short">{labels.short}</span>{' '}
             <Link href={policyHref} className="ck-link">
               {labels.policy}
             </Link>

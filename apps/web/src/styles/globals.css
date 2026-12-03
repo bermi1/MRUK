@@ -1564,3 +1564,20 @@ textarea.input { resize: vertical; }
 /* Hover photo on product cards: no white boxes. */
 .pc-media .pc-alt.k-flat { mix-blend-mode: multiply; padding: 6%; }
 .pc-media .pc-alt.k-photo { object-fit: cover; padding: 0; }
+
+/* Cookie notice on phones: a compact strip (one short line + one row of buttons). */
+.ck-short { display: none; }
+@media (max-width: 860px) {
+  .ck { left: 8px; right: 8px; bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .ck-in { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px; border-radius: 12px; max-height: 60vh; }
+  .ck-t { display: none; }
+  .ck-long { display: none; }
+  .ck-short { display: inline; }
+  .ck-b { font-size: 12.5px; line-height: 1.4; }
+  .ck-btns { flex-wrap: nowrap; gap: 6px; }
+  .ck-btn { flex: 1 1 0; min-height: 44px; padding: 0 8px; font-size: 13px; }
+  .ck-btns .ck-primary { order: 0; flex-basis: 0; }
+  .ck-opts { margin-top: 8px; gap: 4px; }
+  .ck-opts li { padding: 6px 0; }
+  .ck-opt-t small { font-size: 11.5px; }
+}

@@ -171,7 +171,7 @@ export default async function BrandLayout({ children, params }: { children: Reac
         <CompareTray brand={key} items={cmpItems} max={COMPARE_MAX} />
         <CookieConsent
           policyHref="/privacy"
-          labels={{ title: t('ckTitle'), body: t('ckBody', { brand: brand.name }), policy: t('ckPolicy'), accept: t('ckAccept'), essential: t('ckEssential'), settings: t('ckSettings'), save: t('ckSave'), necessary: t('ckNecessary'), necessaryNote: t('ckNecessaryNote'), analytics: t('ckAnalytics'), analyticsNote: t('ckAnalyticsNote'), marketing: t('ckMarketing'), marketingNote: t('ckMarketingNote'), always: t('ckAlways') }}
+          labels={{ title: t('ckTitle'), body: t('ckBody', { brand: brand.name }), short: t('ckShort'), policy: t('ckPolicy'), accept: t('ckAccept'), essential: t('ckEssential'), settings: t('ckSettings'), save: t('ckSave'), necessary: t('ckNecessary'), necessaryNote: t('ckNecessaryNote'), analytics: t('ckAnalytics'), analyticsNote: t('ckAnalyticsNote'), marketing: t('ckMarketing'), marketingNote: t('ckMarketingNote'), always: t('ckAlways') }}
         />
         <TabBar brand={key} cartCount={cartCount} labels={{ home: t('home'), shop: t('shop'), cart: t('cart'), account: t('account') }} />
         <RevealObserver />
