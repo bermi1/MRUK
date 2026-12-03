@@ -93,6 +93,7 @@ export function OrderItemCard({ o, ctx, full = false }: { o: OrderCard; ctx: Ctx
           {statusBadge(o, t)}
         </div>
       </header>
+      {o.loan?.cashDue && <p className="note" data-testid="order-cash-due">{t('accLoanCashDue', { cash: fmt(o.loan.cash) })}</p>}
       {o.steps ? (o.active || full ? <Stepper steps={o.steps} salaryAdvance={sa} payOnDelivery={o.method === 'pay_on_delivery' || o.method === 'pay_before_delivery'} ctx={ctx} /> : null) : <p className="acc-closed">{t('accClosed')}</p>}
       {full ? (
         <ul className="acc-lines">
@@ -140,6 +141,31 @@ export function OrderItemCard({ o, ctx, full = false }: { o: OrderCard; ctx: Ctx
         {full && !o.active && o.items.some((i) => i.available) && <ReorderButton brand={brand} number={o.number} locale={locale} />}
       </div>
     </article>
+  );
+}
+
+/** Pay Later loan booked by Azania Bank: amount, months, what to repay Azania, any cash part. */
+function LoanSummary({ o, ctx }: { o: OrderCard; ctx: Ctx }) {
+  const { t } = ctx;
+  const l = o.loan!;
+  return (
+    <div className="acc-pl" data-testid="loan-summary">
+      <div className="acc-pl-top">
+        <div>
+          <div className="acc-meta">{t('accOrderN', { n: o.number })}</div>
+          <div className="acc-pl-m">{t('accLoanN', { loan: fmt(l.amount), months: l.months })}</div>
+        </div>
+        <span className={`acc-badge loan-${l.status}`}>{t(k(`accLoanSt_${l.status}`))}</span>
+      </div>
+      {l.total !== null && l.status === 'COMPLETED' && (
+        <div className="acc-pl-next">
+          <span>{t('accLoanTotal')}</span>
+          <b>{fmt(l.total)}</b>
+        </div>
+      )}
+      {l.cash > 0 && <p className="note">{l.cashDue ? t('accLoanCashDue', { cash: fmt(l.cash) }) : t('accLoanCash', { cash: fmt(l.cash) })}</p>}
+      {l.status === 'COMPLETED' && <p className="note">{t('accLoanRepay', { last4: l.last4 })}</p>}
+    </div>
   );
 }
 
@@ -269,6 +295,12 @@ function TicketRow({ tk, ctx, openId }: { tk: AccountData['tickets'][number]; ct
 
 // Panels ---------------------------------------------------------------------------------------
 
+const LIVE_LOAN = ['PENDING', 'UNKNOWN', 'COMPLETED', 'REVERSAL_DUE'];
+
+function currentLoan(d: AccountData) {
+  return d.orders.find((o) => o.loan && LIVE_LOAN.includes(o.loan.status)) ?? null;
+}
+
 function currentAdvance(d: AccountData) {
   const withAdv = d.orders.filter((o) => o.advance);
   return withAdv.find((o) => !['rejected', 'closed', 'draft'].includes(o.advance!.status)) ?? null;
@@ -278,8 +310,9 @@ export function OverviewPanel({ d, ctx }: { d: AccountData; ctx: Ctx }) {
   const { t, brand } = ctx;
   const active = d.orders.filter((o) => o.active);
   const recent = d.orders.filter((o) => !o.active).slice(0, active.length > 1 ? 2 : 4);
-  const adv = currentAdvance(d);
-  const showPl = ctx.payLater || !!adv;
+  const loan = currentLoan(d);
+  const adv = loan ? null : currentAdvance(d);
+  const showPl = ctx.payLater || !!adv || !!loan;
   const open = d.tickets.filter((x) => x.open);
   return (
     <div className="acc-ov">
@@ -326,8 +359,10 @@ export function OverviewPanel({ d, ctx }: { d: AccountData; ctx: Ctx }) {
       </Card>
       <div className="acc-ov-side">
         {showPl && (
-          <Card title={t('accPayLater')} className="acc-card-pl" testId="overview-paylater" action={adv ? <More to={href(brand, 'paylater')} label={t('accSeeAll')} /> : undefined}>
-            {adv ? (
+          <Card title={t('accPayLater')} className="acc-card-pl" testId="overview-paylater" action={adv || loan ? <More to={href(brand, 'paylater')} label={t('accSeeAll')} /> : undefined}>
+            {loan ? (
+              <LoanSummary o={loan} ctx={ctx} />
+            ) : adv ? (
               <PayLaterSummary o={adv} ctx={ctx} compact />
             ) : (
               <Empty icon={<CardIcon size={22} />} text={t('accPayLaterEmpty')}>
@@ -403,7 +438,8 @@ export function OrdersPanel({ d, ctx, filter }: { d: AccountData; ctx: Ctx; filt
 export function PayLaterPanel({ d, ctx }: { d: AccountData; ctx: Ctx }) {
   const { t, brand, locale } = ctx;
   const plans = d.orders.filter((o) => o.advance);
-  if (!plans.length)
+  const loans = d.orders.filter((o) => o.loan && o.loan.status !== 'FAILED');
+  if (!plans.length && !loans.length)
     return (
       <Card title={t('accPayLater')} testId="paylater-panel">
         <Empty icon={<CardIcon size={22} />} text={t('accPayLaterEmpty')}>
@@ -416,6 +452,11 @@ export function PayLaterPanel({ d, ctx }: { d: AccountData; ctx: Ctx }) {
   const now = Date.now();
   return (
     <div className="acc-list" data-testid="paylater-panel">
+      {loans.map((o) => (
+        <Card key={o.number} title={t('accPayLater')} className="acc-card-pl">
+          <LoanSummary o={o} ctx={ctx} />
+        </Card>
+      ))}
       {plans.map((o) => {
         const a = o.advance!;
         const nextN = a.nextDue?.n;

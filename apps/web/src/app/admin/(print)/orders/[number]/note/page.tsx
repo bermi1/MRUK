@@ -15,9 +15,12 @@ export default async function OrderNote({ params }: { params: Promise<{ number: 
   if (!ctx.can('orders')) return <Forbidden what="orders" />;
   const { number } = await params;
   if (!/^[A-Z]{2}-\d{3,8}$/.test(number)) notFound();
-  const o = await prisma.order.findUnique({ where: { number }, include: { items: true, brand: true, payments: { orderBy: { createdAt: 'desc' }, take: 1 } } });
+  const o = await prisma.order.findUnique({ where: { number }, include: { items: true, brand: true, payments: { orderBy: { createdAt: 'desc' } }, advanceLoan: { select: { status: true, amount: true, cashAmount: true, tenorMonths: true } } } });
   if (!o || !ctx.canBrand(o.brandKey)) notFound();
   const paid = o.payments[0]?.status === 'captured';
+  // Pay Later: Azania paid the loan part; the driver or counter collects only the cash part.
+  const loan = o.advanceLoan?.status === 'COMPLETED' ? o.advanceLoan : null;
+  const cashDue = loan ? (o.payments.some((p) => p.method === 'cash' && p.status === 'pending') ? loan.cashAmount : 0) : null;
   const units = o.items.reduce((a, i) => a + i.qty, 0);
   return (
     <main className="ad-note">
@@ -50,8 +53,8 @@ export default async function OrderNote({ params }: { params: Promise<{ number: 
         </div>
         <div className="ad-box">
           <div className="ad-cap" style={{ marginTop: 0 }}>PAYMENT</div>
-          <div>{paymentLabel(o.paymentMethod)}</div>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>{paid ? `Paid · ${fmtTZS(o.total)}` : o.paymentMethod === 'pay_on_delivery' ? `Collect on delivery: ${fmtTZS(o.total)}` : `Not paid yet · ${fmtTZS(o.total)}`}</div>
+          <div>{loan ? `Pay Later by Azania Bank · ${loan.tenorMonths} month${loan.tenorMonths > 1 ? 's' : ''}` : paymentLabel(o.paymentMethod)}</div>
+          <div style={{ fontWeight: 700, fontSize: 15 }} data-testid="note-collect">{cashDue !== null ? (cashDue > 0 ? `Collect cash on delivery: ${fmtTZS(cashDue)}` : 'Nothing to collect · paid by Azania loan') : paid ? `Paid · ${fmtTZS(o.total)}` : o.paymentMethod === 'pay_on_delivery' ? `Collect on delivery: ${fmtTZS(o.total)}` : `Not paid yet · ${fmtTZS(o.total)}`}</div>
           <div style={{ fontSize: 12 }}>Branch: {o.branch}</div>
         </div>
       </section>

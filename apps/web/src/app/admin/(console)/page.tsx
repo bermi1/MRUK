@@ -6,34 +6,15 @@ import { PayLaterStatus } from '@/components/admin/PayLaterSwitch';
 import { payLaterAdminStates } from '@/server/paylater';
 import { adminFilters } from '@/server/admin/context';
 import { loadTasks } from '@/server/admin/taskview';
-import { requireStaff, type StaffContext } from '@/server/auth';
+import { requireStaff } from '@/server/auth';
 import { maybeSweep } from '@/server/task-sweep';
+import { payLaterScope } from '@/server/admin/paylater-view';
 import { Overview } from './_dashboard/Overview';
 import { CatalogueWidgets, FinanceWidgets, MarketingWidgets, OrderDeskWidgets, PaymentQueueWidget, SupportWidgets, TeamsWidget, WarehouseWidgets } from './_dashboard/RoleWidgets';
 
 export const metadata = { title: 'Dashboard' };
 
 const brandText = (b: string[]) => (b.includes('*') ? 'Mr UK and Skywood' : b.map((x) => (x === 'mruk' ? 'Mr UK' : 'Skywood')).join(' and ') || 'No brand');
-
-/** Shortcuts for the work each permission allows (first six that apply). */
-function quickActions(ctx: StaffContext): { href: string; label: string }[] {
-  const all: [string, string, string][] = [
-    ['orders.confirm', '/admin/orders?status=placed', 'New orders to call'],
-    ['payments.approve', '/admin/orders?status=confirmed', 'Payments to approve'],
-    ['orders.dispatch', '/admin/orders?status=approved', 'Orders to dispatch'],
-    ['inventory', '/admin/inventory?show=low', 'Low stock'],
-    ['advance.write', '/admin/advance', 'Pay Later queue'],
-    ['invoices', '/admin/invoices?status=issued', 'Unpaid invoices'],
-    ['tickets', '/admin/tickets?status=new', 'New tickets'],
-    ['customers', '/admin/customers', 'Find a customer'],
-    ['products.write', '/admin/products', 'Products and photos'],
-    ['cms.write', '/admin/cms', 'Edit the website'],
-    ['promos.write', '/admin/promos', 'Promotions'],
-    ['marketing.write', '/admin/marketing/new', 'New campaign'],
-    ['reports', '/admin/reports', 'Reports'],
-  ];
-  return all.filter(([p]) => ctx.can(p)).slice(0, 6).map(([, href, label]) => ({ href, label }));
-}
 
 export default async function Dashboard() {
   const ctx = await requireStaff();
@@ -42,7 +23,7 @@ export default async function Dashboard() {
   const f = await adminFilters(ctx);
   const { sections } = dashboardSections(ctx.permissions);
   const has = (s: (typeof sections)[number]) => sections.includes(s);
-  const tasks = await loadTasks(ctx, f.brands, 'mine', { take: 6 });
+  const [tasks, pl] = await Promise.all([loadTasks(ctx, f.brands, 'mine', { take: 6 }), payLaterScope(f.brands)]);
   const first = ctx.name.split(' ')[0] ?? ctx.name;
   // Owners and managers see the Pay Later switch state at a glance.
   const plRole = ctx.can('settings') || ctx.can('paylater.toggle');
@@ -66,13 +47,6 @@ export default async function Dashboard() {
             </div>
           )}
         </div>
-        <nav className="ad-quick" aria-label="Quick actions">
-          {quickActions(ctx).map((a) => (
-            <Link key={a.href} href={a.href} className="ad-btn line sm">
-              {a.label}
-            </Link>
-          ))}
-        </nav>
       </section>
 
       <section className="ad-card" data-testid="dash-tasks">
@@ -89,12 +63,12 @@ export default async function Dashboard() {
       </section>
 
       {has('teams') && <TeamsWidget f={f} />}
-      {has('overview') && <Overview ctx={ctx} f={f} />}
+      {has('overview') && <Overview ctx={ctx} f={f} payLater={pl.show} />}
       {has('orderdesk') && <OrderDeskWidgets f={f} />}
       {ctx.can('payments.approve') && !has('overview') && <PaymentQueueWidget f={f} />}
-      {has('finance') && <FinanceWidgets f={f} />}
-      {has('warehouse') && <WarehouseWidgets f={f} />}
-      {has('support') && <SupportWidgets ctx={ctx} f={f} />}
+      {has('finance') && <FinanceWidgets f={f} payLater={pl.show} />}
+      {has('warehouse') && <WarehouseWidgets f={f} payLater={pl.show} />}
+      {has('support') && <SupportWidgets ctx={ctx} f={f} payLater={pl.show} />}
       {has('catalogue') && <CatalogueWidgets f={f} showCms={ctx.can('cms')} showPromos={ctx.can('promos')} />}
       {has('marketing') && <MarketingWidgets f={f} />}
     </div>

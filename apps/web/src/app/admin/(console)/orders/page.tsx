@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { prisma, type Prisma } from '@bt/db';
-import { fmtDateTime, fmtTZS, formatTzPhone, nextOrderStatuses, ORDER_STATUS_LABEL, paymentLabel, staffConfirmed, transitionPermission, type OrderStatus, type PaymentMethod } from '@bt/core';
-import { editOrderItemsAction, receivePaymentAction, sendInvoiceAction, transitionOrderAction } from '@/app/actions/admin';
+import { ADVANCE_STATUS_LABEL, fmtDateTime, fmtTZS, formatTzPhone, isSettlementOverdue, LOAN_STATUS_LABEL, maskAccount, nextOrderStatuses, ORDER_STATUS_LABEL, paymentLabel, SETTLEMENT_STATUS_LABEL, staffConfirmed, transitionPermission, type AdvanceStatus, type LoanStatus, type OrderStatus, type PaymentMethod, type SettlementStatus } from '@bt/core';
+import { editOrderItemsAction, receivePaymentAction, recordReturnAction, sendInvoiceAction, transitionOrderAction } from '@/app/actions/admin';
+import { ResolveLoan } from '@/components/admin/ResolveLoan';
 import { AForm } from '@/components/admin/AForm';
 import { LISTABLE } from '@/server/listable';
 import { ActBtn } from '@/components/admin/ActBtn';
-import { BrandChip, Forbidden, OrderPill, Thumb } from '@/components/admin/ui';
+import { BrandChip, Forbidden, OrderPill, Pill, Thumb } from '@/components/admin/ui';
 import { adminFilters, orderWhere } from '@/server/admin/context';
 import { requireStaff } from '@/server/auth';
 import { releaseExpiredReservations } from '@/server/orders';
@@ -17,9 +18,8 @@ const TABS: { key: string; label: string; statuses?: string[]; phone?: boolean }
   { key: 'all', label: 'All' },
   { key: 'placed', label: 'New', statuses: ['placed'], phone: true },
   { key: 'confirmed', label: 'Awaiting payment', statuses: ['confirmed'] },
-  { key: 'bank_review', label: 'Bank review', statuses: ['bank_review'] },
-  { key: 'approved', label: 'Cleared to dispatch', statuses: ['approved'] },
-  { key: 'packed', label: 'Packed', statuses: ['packed'] },
+  { key: 'bank_review', label: 'Needs bank check', statuses: ['bank_review'] },
+  { key: 'approved', label: 'Cleared to dispatch', statuses: ['approved', 'packed'] },
   { key: 'out_for_delivery', label: 'Out for delivery', statuses: ['out_for_delivery'] },
   { key: 'delivered', label: 'Delivered', statuses: ['delivered'] },
   { key: 'unpaid', label: 'Online, not paid', statuses: ['placed'], phone: false },
@@ -34,6 +34,15 @@ const STEPS: { status: OrderStatus; label: string }[] = [
   { status: 'delivered', label: 'Delivered' },
 ];
 const PAGE = 50;
+/** Tabs shown only when they hold orders (or are open): keeps the bar short. */
+const OPTIONAL_TABS = ['bank_review', 'unpaid'];
+const LOAN_PILL: Record<string, string> = { PENDING: 'pill-blue', COMPLETED: 'pill-green', FAILED: 'pill-grey', UNKNOWN: 'pill-amber', REVERSAL_DUE: 'pill-red', REVERSED: 'pill-violet' };
+type ListLoan = { status: string; tenorMonths: number; cashAmount: number } | null;
+/** "Pay Later · 2 mo + cash" in the order list; "Needs bank check" stands out. */
+function payCell(method: string, loan: ListLoan) {
+  if (method !== 'salary_advance' || !loan) return paymentLabel(method as PaymentMethod);
+  return `Pay Later · ${loan.tenorMonths} mo${loan.cashAmount > 0 ? ' + cash' : ''}`;
+}
 
 function actionLabel(from: string, to: OrderStatus, method: string): string {
   if (to === 'confirmed') return 'Confirm order and create invoice';
@@ -68,7 +77,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     prisma.order.groupBy({ by: ['status'], where: ow, _count: { _all: true } }),
     prisma.order.count({ where: { ...ow, status: 'placed', paymentMethod: { in: PHONE } } }),
     prisma.order.count({ where }),
-    prisma.order.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * PAGE, take: PAGE }),
+    prisma.order.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * PAGE, take: PAGE, include: { advanceLoan: { select: { status: true, tenorMonths: true, cashAmount: true } } } }),
   ]);
   const countOf = (t: (typeof TABS)[number]) => {
     const n = counts.filter((c) => !t.statuses || t.statuses.includes(c.status)).reduce((a, c) => a + c._count._all, 0);
@@ -80,7 +89,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const o = selNo
     ? await prisma.order.findFirst({
         where: { number: selNo, brandKey: { in: f.allowed } },
-        include: { items: { include: { product: { select: { images: true } } } }, events: { orderBy: { at: 'asc' } }, payments: { orderBy: { createdAt: 'desc' } }, invoices: { orderBy: { issuedAt: 'desc' } }, advance: { include: { contract: { select: { number: true } } } } },
+        include: {
+          items: { include: { product: { select: { images: true } } } },
+          events: { orderBy: { at: 'asc' } },
+          payments: { orderBy: { createdAt: 'desc' } },
+          invoices: { orderBy: { issuedAt: 'desc' } },
+          advance: { select: { status: true, termMonths: true, contract: { select: { number: true } } } },
+          advanceLoan: { include: { settlements: { orderBy: { createdAt: 'asc' } } } },
+        },
       })
     : null;
   const qs = (extra: Record<string, string | number | undefined>) => {
@@ -90,6 +106,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     return `/admin/orders?${p}`;
   };
   const isAdvanceReview = o?.paymentMethod === 'salary_advance' && o.status === 'bank_review';
+  const loan = o?.advanceLoan ?? null;
+  // No usable answer from Azania (or none after 2 minutes): Finance confirms with the bank; cancelling waits.
+  const bankCheck = !!loan && (loan.status === 'UNKNOWN' || (loan.status === 'PENDING' && Date.now() - loan.requestedAt.getTime() > 2 * 60_000));
+  const loanRow = loan?.settlements.find((x) => x.kind === 'LOAN');
+  const reversalRow = loan?.settlements.find((x) => x.kind === 'REVERSAL');
+  const cashPay = o?.payments.find((p) => p.method === 'cash');
+  const cashDue = !!loan && loan.status === 'COMPLETED' && cashPay?.status === 'pending' ? loan.cashAmount : 0;
   const byPhone = !!o && staffConfirmed(o.paymentMethod);
   const nexts = o
     ? nextOrderStatuses(o.status as OrderStatus)
@@ -100,40 +123,28 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         .filter((s) => ctx.can(transitionPermission(o.status as OrderStatus, s)))
         // DEFAULT rule (server enforces it too): a paid order is cancelled only by Finance or management.
         .filter((s) => !(s === 'cancelled' && o.payments.some((p) => p.status === 'captured') && !ctx.can('payments.approve')))
+        // Pay Later: cancel only once the bank outcome is known (draft policy).
+        .filter((s) => !(s === 'cancelled' && (bankCheck || loan?.status === 'PENDING')))
     : [];
   const address = o?.addressLine.trim() ?? '';
   const editable = !!o && o.status === 'placed' && byPhone && ctx.can('orders.confirm');
   const addable = editable ? await prisma.product.findMany({ where: { brandKey: o!.brandKey, ...LISTABLE, price: { gt: 0 }, stock: { gt: 0 } }, orderBy: { name: 'asc' }, select: { id: true, model: true, name: true, price: true, stock: true } }) : [];
 
-  const queue = (s: string) => counts.find((c) => c.status === s)?._count._all ?? 0;
   // Storekeeper order: Pack → Dispatch → Delivered (Dispatch stays available to skip packing).
   const forward = o ? (nexts.includes('packed') ? 'packed' : nexts.includes('out_for_delivery') ? 'out_for_delivery' : nexts.find((s) => s !== 'cancelled' && s !== 'rejected' && s !== 'bank_review' && s !== 'placed')) : undefined;
   const others = nexts.filter((s) => s !== forward).sort((a, b) => Number(a === 'cancelled' || a === 'rejected') - Number(b === 'cancelled' || b === 'rejected'));
   const financePaid = !!o && forward === 'approved' && o.status === 'confirmed' && o.paymentMethod !== 'pay_on_delivery';
+  const cashAtDoor = o ? (o.paymentMethod === 'pay_on_delivery' ? o.total : cashDue) : 0;
   const stepAt = o ? STEPS.findIndex((s) => s.status === (o.status === 'packed' ? 'approved' : o.status)) : -1;
 
   return (
     <div className="ad-stack">
-      <nav className="ad-queue" aria-label="Order queue">
-        <Link href="/admin/orders?status=placed" data-testid="queue-new" aria-current={tab.key === 'placed' ? 'true' : undefined}>
-          <b>{phoneNew}</b> New · to call
-        </Link>
-        <Link href="/admin/orders?status=confirmed" data-testid="queue-payment" aria-current={tab.key === 'confirmed' ? 'true' : undefined}>
-          <b>{queue('confirmed')}</b> Awaiting payment
-        </Link>
-        <Link href="/admin/orders?status=approved" data-testid="queue-dispatch" aria-current={tab.key === 'approved' ? 'true' : undefined}>
-          <b>{queue('approved') + queue('packed')}</b> Cleared · to dispatch
-        </Link>
-        <Link href="/admin/orders?status=out_for_delivery" aria-current={tab.key === 'out_for_delivery' ? 'true' : undefined}>
-          <b>{queue('out_for_delivery')}</b> Out for delivery
-        </Link>
-      </nav>
     <div className={`ad-detail ${sp.o ? 'picked' : ''}`}>
       <section className="ad-card tight" id="order-list">
         <div className="ad-between">
           <nav className="ad-tabs" aria-label="Order status">
-            {TABS.map((t) => (
-              <Link key={t.key} href={`/admin/orders?${new URLSearchParams({ ...(t.key !== 'all' ? { status: t.key } : {}), ...(q ? { q } : {}) })}`} className="ad-tab" aria-current={t.key === tab.key ? 'true' : undefined}>
+            {TABS.filter((t) => !OPTIONAL_TABS.includes(t.key) || t.key === tab.key || countOf(t) > 0).map((t) => (
+              <Link key={t.key} data-testid={`queue-${t.key}`} href={`/admin/orders?${new URLSearchParams({ ...(t.key !== 'all' ? { status: t.key } : {}), ...(q ? { q } : {}) })}`} className="ad-tab" aria-current={t.key === tab.key ? 'true' : undefined}>
                 {t.label} <span>{countOf(t)}</span>
               </Link>
             ))}
@@ -173,9 +184,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     </div>
                   </td>
                   <td className="ad-muted2 hide-sm nw">{r.region}</td>
-                  <td className="ad-muted2 hide-sm">{paymentLabel(r.paymentMethod as PaymentMethod)}</td>
+                  <td className="ad-muted2 hide-sm">{payCell(r.paymentMethod, r.advanceLoan)}</td>
                   <td className="cd">
-                    <OrderPill status={r.status} />
+                    {r.advanceLoan?.status === 'UNKNOWN' ? <Pill cls="pill-amber">Needs bank check</Pill> : <OrderPill status={r.status} />}
                   </td>
                   <td className="r cb" style={{ fontWeight: 500 }}>
                     {fmtTZS(r.total)}
@@ -227,7 +238,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               </span>
               <BrandChip brand={o.brandKey} />
             </span>
-            <OrderPill status={o.status} />
+            {bankCheck ? <Pill cls="pill-amber">Needs bank check</Pill> : <OrderPill status={o.status} />}
           </div>
           <div className="ad-box">
             <div style={{ fontSize: 14.5, fontWeight: 600 }}>{o.contactName}</div>
@@ -307,14 +318,68 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               <span>Total</span>
               <span>{fmtTZS(o.total)}</span>
             </div>
-            <div className="ad-kv">
-              <span>Payment</span>
-              <span>
-                {paymentLabel(o.paymentMethod as PaymentMethod)}
-                {o.months ? ` · ${o.months} months` : ''}
-              </span>
-            </div>
-            {o.payments[0] && (
+            {loan ? (
+              <div className="ad-box" style={{ marginTop: 8 }} data-testid="order-paylater">
+                <div className="ad-between" style={{ fontSize: 13.5, fontWeight: 600 }}>
+                  <span>Pay Later by Azania Bank · {loan.tenorMonths} month{loan.tenorMonths > 1 ? 's' : ''}</span>
+                  <Pill cls={LOAN_PILL[loan.status] ?? 'pill-grey'}>{LOAN_STATUS_LABEL[loan.status as LoanStatus] ?? loan.status}</Pill>
+                </div>
+                <div className="ad-kv">
+                  <span>Azania loan · {maskAccount(loan.accountLast4)}</span>
+                  <span>{fmtTZS(loan.amount)}</span>
+                </div>
+                <div className="ad-kv" data-testid="order-cash-part">
+                  <span>Cash part</span>
+                  <span>
+                    {loan.cashAmount > 0
+                      ? `${fmtTZS(loan.cashAmount)} · ${cashPay?.status === 'captured' ? 'collected' : cashPay?.status === 'pending' ? 'collect on delivery or pickup' : 'not collected'}`
+                      : 'None'}
+                  </span>
+                </div>
+                {loan.loanId && (
+                  <div className="ad-kv">
+                    <span>Loan ID · CBS ref</span>
+                    <span className="mono" style={{ fontSize: 12 }}>
+                      {loan.loanId} · {loan.cbsReference}
+                    </span>
+                  </div>
+                )}
+                {loan.outstandingAmount !== null && (
+                  <div className="ad-kv">
+                    <span>Customer repays Azania</span>
+                    <span>
+                      {fmtTZS(loan.outstandingAmount)}
+                      {loan.loanInterest !== null ? ` (interest ${fmtTZS(loan.loanInterest)})` : ''}
+                    </span>
+                  </div>
+                )}
+                {loanRow && (
+                  <div className="ad-kv">
+                    <span>Azania settlement</span>
+                    <span>
+                      {SETTLEMENT_STATUS_LABEL[(isSettlementOverdue(loanRow) ? 'OVERDUE' : loanRow.status) as SettlementStatus]}
+                      {loanRow.status === 'SETTLED' ? (loanRow.bankTransferRef ? ` · ${loanRow.bankTransferRef}` : '') : ` · due ${fmtDateTime(loanRow.dueBy)}`}
+                    </span>
+                  </div>
+                )}
+                {loan.status === 'FAILED' && <div className="ad-muted2" style={{ fontSize: 12.5 }}>Azania Bank did not make the loan{loan.failureReason ? `: ${loan.failureReason}` : ''}. The customer was told to pay another way.</div>}
+                {(loan.status === 'REVERSAL_DUE' || loan.status === 'REVERSED') && (
+                  <div style={{ fontSize: 12.5, marginTop: 4 }} data-testid="order-cancel-outcome">
+                    <b>{o.status === 'delivered' ? 'Returned after delivery' : 'Cancelled before dispatch'}:</b>{' '}
+                    {loan.cashAmount > 0 ? (cashPay?.status === 'refunded' || o.status === 'delivered' ? 'cash part to refund to the customer; ' : 'cash part not collected; ') : ''}
+                    {loan.status === 'REVERSED' ? `Azania loan reversed${reversalRow?.bankTransferRef ? ` (${reversalRow.bankTransferRef})` : ''}.` : 'Azania loan reversal due: Finance nets it from the next settlement or refunds Azania.'}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="ad-kv">
+                <span>Payment</span>
+                <span>
+                  {o.advance ? `Salary Advance (earlier flow) · ${o.advance.termMonths} months · ${ADVANCE_STATUS_LABEL[o.advance.status as AdvanceStatus] ?? o.advance.status}` : paymentLabel(o.paymentMethod as PaymentMethod)}
+                </span>
+              </div>
+            )}
+            {!loan && o.payments[0] && (
               <div className="ad-kv">
                 <span>Reference</span>
                 <span className="mono" style={{ fontSize: 12 }}>
@@ -366,13 +431,23 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             )}
             {ctx.can('advance') && o.advance?.contract && (
               <a className="ad-btn ghost" href={`/api/admin/contracts/${o.advance.contract.number}`} target="_blank" rel="noopener">
-                Contract PDF
+                Salary Advance contract
               </a>
             )}
           </div>
-          {isAdvanceReview && ctx.can('advance') && (
-            <Link className="ad-btn az" href={`/admin/advance?id=${o.advance?.id ?? ''}`}>
-              Review on Salary Advance page
+          {bankCheck && loan && (
+            <div className="ad-alert warn" role="note" data-testid="order-bank-check">
+              <b>Needs bank check.</b> No clear answer from Azania Bank, so we do not know if the loan exists. {ctx.can('advance.write') ? 'Confirm with Azania partner support, then record what the bank says.' : 'Finance is confirming with Azania Bank.'} Never ask the customer to try again; the order cannot be cancelled until this is resolved.
+              {ctx.can('advance.write') && (
+                <div style={{ marginTop: 8 }}>
+                  <ResolveLoan id={loan.id} number={o.number} />
+                </div>
+              )}
+            </div>
+          )}
+          {isAdvanceReview && !loan && o.advance?.status === 'submitted' && ctx.can('advance') && (
+            <Link className="ad-btn line" href="/admin/advance">
+              Waiting for Azania Bank (Salary Advance history)
             </Link>
           )}
           <ol className="ad-steps" aria-label="Order progress">
@@ -415,9 +490,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 action={transitionOrderAction.bind(null, o.number, forward)}
                 className="ad-btn block ok"
                 showOk
-                ask={forward === 'delivered' ? { text: `Has the customer received order ${o.number}?${o.paymentMethod === 'pay_on_delivery' ? ` Confirm the ${fmtTZS(o.total)} cash is collected.` : ''}`, yes: 'Yes, delivered' } : undefined}
+                ask={forward === 'delivered' ? { text: `Has the customer received order ${o.number}?${cashAtDoor ? ` Confirm the ${fmtTZS(cashAtDoor)} cash is collected.` : ''}`, yes: 'Yes, delivered' } : undefined}
               >
-                {forward === 'delivered' && o.paymentMethod === 'pay_on_delivery' ? `Mark delivered · cash ${fmtTZS(o.total)} collected` : actionLabel(o.status, forward, o.paymentMethod)}
+                {forward === 'delivered' && cashAtDoor ? `Mark delivered · cash ${fmtTZS(cashAtDoor)} collected` : actionLabel(o.status, forward, o.paymentMethod)}
               </ActBtn>
               <small className="ad-muted2" style={{ fontSize: 12 }}>
                 {forward === 'confirmed'
@@ -426,8 +501,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     ? 'Cash is collected at the door: sends the order to the Storekeeper to dispatch.'
                   : forward === 'approved'
                   ? 'Records the payment, marks the invoice paid and sends the order to the Storekeeper.'
-                  : forward === 'delivered' && o.paymentMethod === 'pay_on_delivery'
-                    ? 'Press when the driver hands over the cash: records the payment, marks the invoice paid and texts the customer.'
+                  : forward === 'delivered' && cashAtDoor
+                    ? 'Press when the driver hands over the cash: records the payment, marks the invoice paid and texts the customer. No cash, no handover: call the Order desk.'
+                  : cashDue && (forward === 'packed' || forward === 'out_for_delivery')
+                    ? `Azania loan completed. Collect ${fmtTZS(cashDue)} cash (the rest of the total) on delivery or at pickup. The customer gets an SMS.`
                     : 'The customer gets an SMS with the new status.'}
               </small>
             </div>
@@ -435,11 +512,20 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           {others.length > 0 && (
             <div className="ad-btns">
               {others.map((s) => (
-                <ActBtn key={s} showOk action={transitionOrderAction.bind(null, o.number, s)} className={s === 'cancelled' || s === 'rejected' ? 'ad-btn danger' : 'ad-btn line'} confirm={s === 'cancelled' ? `Cancel order ${o.number}? Stock is returned and payments refunded.` : s === 'placed' ? `Send ${o.number} back to the Order desk as not paid?` : s === 'rejected' ? `Reject order ${o.number}? Stock is returned and payments refunded.` : undefined}>
+                <ActBtn key={s} showOk action={transitionOrderAction.bind(null, o.number, s)} className={s === 'cancelled' || s === 'rejected' ? 'ad-btn danger' : 'ad-btn line'} confirm={s === 'cancelled' ? (loan?.status === 'COMPLETED' ? `Cancel order ${o.number}? Stock is returned, the cash part is not collected and the Azania loan becomes reversal due (Finance).` : `Cancel order ${o.number}? Stock is returned and payments refunded.`) : s === 'placed' ? `Send ${o.number} back to the Order desk as not paid?` : s === 'rejected' ? `Reject order ${o.number}? Stock is returned and payments refunded.` : undefined}>
                   {actionLabel(o.status, s, o.paymentMethod)}
                 </ActBtn>
               ))}
             </div>
+          )}
+          {loan?.status === 'COMPLETED' && o.status === 'delivered' && ctx.can('advance.write') && (
+            <details className="ad-more" data-testid="record-return">
+              <summary>Item returned (standard returns)</summary>
+              <AForm action={recordReturnAction.bind(null, loan.id)} submit="Record return" submitClass="ad-btn line" className="ad-stack s8" label={`Record return for ${o.number}`} confirm="Record this return? The Azania loan becomes reversal due.">
+                <input className="ad-input" name="note" placeholder="Note (optional)" aria-label="Return note" maxLength={200} />
+                <small className="ad-muted2" style={{ fontSize: 12 }}>Only once the item is back and checked. {loan.cashAmount > 0 ? `Refund the ${fmtTZS(loan.cashAmount)} cash part to the customer.` : ''}</small>
+              </AForm>
+            </details>
           )}
           <a className="ad-btn line" href={`/admin/orders/${o.number}/note`} target="_blank" rel="noopener">
             Print picking and delivery note

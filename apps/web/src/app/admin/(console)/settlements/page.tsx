@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { prisma } from '@bt/db';
 import { batchLabel, darDate, fmtDateTime, fmtTZS, isSettlementOverdue, LOAN_STATUS_LABEL, maskAccount, netSettlement, SETTLEMENT_STATUS_LABEL, type LoanStatus, type SettlementKind, type SettlementStatus } from '@bt/core';
-import { disputeItemAction, recordReturnAction, resolveLoanAction, settleBatchAction, settleItemAction } from '@/app/actions/admin';
+import { disputeItemAction, settleBatchAction, settleItemAction } from '@/app/actions/admin';
+import { ResolveLoan } from '@/components/admin/ResolveLoan';
 import { AForm } from '@/components/admin/AForm';
 import { BrandChip, Forbidden, Pill } from '@/components/admin/ui';
 import { adminFilters } from '@/server/admin/context';
@@ -22,7 +23,7 @@ export default async function SettlementsPage() {
   const write = ctx.can('advance.write');
   const now = new Date();
   const since = new Date(now.getTime() - 21 * 86_400_000);
-  const [items, unknown, returnable] = await Promise.all([
+  const [items, unknown] = await Promise.all([
     prisma.loanSettlement.findMany({
       where: { loan: { brandKey: { in: f.brands } }, OR: [{ status: { not: 'SETTLED' } }, { createdAt: { gte: since } }] },
       include: { loan: { include: { order: { select: { number: true, status: true } } } } },
@@ -30,7 +31,6 @@ export default async function SettlementsPage() {
       take: 500,
     }),
     prisma.advanceLoan.findMany({ where: { brandKey: { in: f.brands }, OR: [{ status: 'UNKNOWN' }, { status: 'PENDING', requestedAt: { lt: new Date(now.getTime() - 2 * 60_000) } }] }, include: { order: { select: { number: true } } }, orderBy: { requestedAt: 'asc' } }),
-    prisma.advanceLoan.findMany({ where: { brandKey: { in: f.brands }, status: 'COMPLETED', order: { status: 'delivered' } }, include: { order: { select: { number: true } } }, orderBy: { completedAt: 'desc' }, take: 50 }),
   ]);
   const batches = [...new Set(items.map((i) => i.batchDate))].map((day) => {
     const rows = items.filter((i) => i.batchDate === day);
@@ -51,7 +51,7 @@ export default async function SettlementsPage() {
           <div>
             <h2 className="ad-h">Azania settlements</h2>
             <div className="ad-muted2" style={{ fontSize: 13 }}>
-              Azania Bank settles each completed Pay Later loan within 24 hours. Reversals (cancelled or returned orders) are netted. Cancellation policy is a draft pending client and Azania confirmation.
+              Azania Bank settles each completed Pay Later loan within 24 hours. Reversals (cancelled or returned orders) are netted. Returns after delivery are recorded on the order. Cancellation policy is a draft pending client and Azania confirmation.
             </div>
           </div>
           <Link className="ad-btn line sm" href="/api/admin/settlements/csv" prefetch={false} data-testid="settlements-csv">
@@ -93,18 +93,8 @@ export default async function SettlementsPage() {
                 <Pill cls="pill-amber">{LOAN_STATUS_LABEL[l.status as LoanStatus]}</Pill>
               </div>
               {write && (
-                <div className="ad-row" style={{ gap: 18, flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 8 }}>
-                  <AForm action={resolveLoanAction.bind(null, l.id)} submit="Booked by Azania" label={`Record loan for ${l.order.number} as booked`} inline>
-                    <input type="hidden" name="outcome" value="COMPLETED" />
-                    <input className="ad-input" name="loanId" placeholder="Loan ID" aria-label="Loan ID" required style={{ width: 130 }} />
-                    <input className="ad-input" name="cbsReference" placeholder="CBS reference" aria-label="CBS reference" required style={{ width: 150 }} />
-                    <input className="ad-input" name="loanInterest" placeholder="Interest (opt.)" aria-label="Interest" style={{ width: 120 }} />
-                    <input className="ad-input" name="outstandingAmount" placeholder="Outstanding (opt.)" aria-label="Outstanding amount" style={{ width: 140 }} />
-                  </AForm>
-                  <AForm action={resolveLoanAction.bind(null, l.id)} submit="Not booked" submitClass="ad-btn line" label={`Record loan for ${l.order.number} as not booked`} inline>
-                    <input type="hidden" name="outcome" value="FAILED" />
-                    <input className="ad-input" name="reason" placeholder="What the bank said" aria-label="Reason" required style={{ width: 180 }} />
-                  </AForm>
+                <div style={{ marginTop: 8 }}>
+                  <ResolveLoan id={l.id} number={l.order.number} />
                 </div>
               )}
             </div>
@@ -196,23 +186,6 @@ export default async function SettlementsPage() {
         </section>
       ))}
 
-      {write && returnable.length > 0 && (
-        <section className="ad-card">
-          <h3 className="ad-h">Returns after delivery</h3>
-          <div className="ad-muted2" style={{ fontSize: 13 }}>
-            When a delivered Pay Later order comes back (standard returns), record it here: the loan becomes reversal due. Before dispatch, cancel the order on the Orders page instead.
-          </div>
-          {returnable.map((l) => (
-            <div key={l.id} className="ad-row" style={{ gap: 10, flexWrap: 'wrap', marginTop: 8, fontSize: 14 }}>
-              <span className="mono">{l.order.number}</span>
-              <span>{fmtTZS(l.amount)}</span>
-              <AForm action={recordReturnAction.bind(null, l.id)} submit="Record return" submitClass="ad-btn line sm" label={`Record return for ${l.order.number}`} inline confirm="Record this return? The Azania loan becomes reversal due.">
-                <input className="ad-input" name="note" placeholder="Note (optional)" aria-label="Return note" style={{ width: 160, minHeight: 34 }} />
-              </AForm>
-            </div>
-          ))}
-        </section>
-      )}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { staffConfirmed, type PaymentMethod } from './payments';
 /**
  * placed (New: Order desk calls the customer) → confirmed (invoice sent; Finance checks the payment)
  * → approved (cleared for dispatch: Storekeeper) → [packed] → out_for_delivery → delivered (+ cancelled, rejected).
- * Pay Later orders go placed → bank_review → approved. Card / Azania account orders paid online start at approved.
+ * Pay Later orders go bank_review (seconds; or "needs bank check") → approved when Azania completes the loan. Card / Azania account orders paid online start at approved.
  */
 export const ORDER_STATUSES = ['placed', 'confirmed', 'bank_review', 'approved', 'packed', 'out_for_delivery', 'delivered', 'cancelled', 'rejected'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -49,7 +49,7 @@ export function isTerminal(status: OrderStatus): boolean {
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   placed: 'Order received',
   confirmed: 'Confirmed, awaiting payment',
-  bank_review: 'Bank review',
+  bank_review: 'Awaiting Azania Bank',
   approved: 'Processing',
   packed: 'Packed',
   out_for_delivery: 'Out for delivery',

@@ -17,7 +17,7 @@ import type { ActionResult } from '@/lib/types';
 import { AuthError, beginTotpEnrolment, changeOwnStaffPassword, requireStaff, staff2faRequired, staffLogout, staffPasswordLogin, verifyStaffTotp, type StaffContext } from '@/server/auth';
 import { audit } from '@/server/audit';
 import { integrations } from '@/server/integrations';
-import { advanceLifecycle, CheckoutError, createShopSale, decideAdvance, invoiceLink, requestBankDecision, transitionOrder, editOrderItems } from '@/server/orders';
+import { CheckoutError, createShopSale, invoiceLink, requestBankDecision, transitionOrder, editOrderItems } from '@/server/orders';
 import { env } from '@/server/env';
 import { limit } from '@/server/ratelimit';
 import { AMBASSADOR_DEFAULTS, ambassadorTotals, effectivePermissions, permissionOverrides, rolePermissions, normaliseCode, normalizeTzPhone, REGIONS, SHOP_PAYMENT_METHODS, splitRoles, suggestAmbassadorCode } from '@bt/core';
@@ -223,7 +223,7 @@ export async function editOrderItemsAction(number: string, fd: FormData): Promis
   });
 }
 
-// Salary Advance -------------------------------------------------------------------------
+// Salary Advance history (earlier flow, Azania app): staff only ask the bank; no manual approve/decline.
 
 async function loadApp(ctx: StaffContext, id: string) {
   const a = await prisma.salaryAdvanceApplication.findUnique({ where: { id: idZ.parse(id) }, include: { order: { select: { brandKey: true, number: true } }, schedule: { orderBy: { n: 'asc' } } } });
@@ -241,49 +241,6 @@ export async function bankDecisionAction(id: string): Promise<ActionResult<Msg>>
     revalidateAdmin();
     if (d.status === 'rejected') revalidateStore(); // reserved stock returned
     return { message: d.status === 'pending' ? 'Azania Bank is still reviewing this application' : `Azania Bank ${d.status === 'approved' ? 'approved' : 'declined'} the application. ${d.note}` };
-  });
-}
-
-export async function decideAdvanceAction(id: string, decision: 'approved' | 'rejected', fd: FormData): Promise<ActionResult<Msg>> {
-  return run('advance.write', async (ctx) => {
-    const a = await loadApp(ctx, id);
-    const dec = z.enum(['approved', 'rejected']).parse(decision);
-    if (a.status !== 'submitted') throw new Error('This application has already been decided. Reload the page.');
-    const note = textZ(300, dec === 'rejected' ? 3 : 0).parse(fields(fd).note ?? '');
-    await decideAdvance(a.id, dec, ctx.name, note || `Manual ${dec === 'approved' ? 'approval' : 'decision'} by ${ctx.name}`);
-    await audit(ctx.email, `advance.${dec}`, 'SalaryAdvanceApplication', a.id, { order: a.order.number, manual: true });
-    revalidateAdmin();
-    if (dec === 'rejected') revalidateStore(); // reserved stock returned
-    return { message: dec === 'approved' ? 'Application approved' : 'Application rejected' };
-  });
-}
-
-export async function advanceLifecycleAction(id: string, to: 'disbursed' | 'repaying' | 'closed'): Promise<ActionResult<Msg>> {
-  return run('advance.write', async (ctx) => {
-    const a = await loadApp(ctx, id);
-    const st = z.enum(['disbursed', 'repaying', 'closed']).parse(to);
-    await advanceLifecycle(a.id, st, ctx.name);
-    await audit(ctx.email, `advance.${st}`, 'SalaryAdvanceApplication', a.id, { from: a.status, to: st });
-    revalidateAdmin();
-    return { message: `Marked ${st}` };
-  });
-}
-
-export async function instalmentPaidAction(id: string, n: number): Promise<ActionResult<Msg>> {
-  return run('advance.write', async (ctx) => {
-    const a = await loadApp(ctx, id);
-    const k = intZ(1, 60).parse(n);
-    if (!['disbursed', 'repaying'].includes(a.status)) throw new Error('Instalments can be recorded once the advance is disbursed');
-    const row = a.schedule.find((s) => s.n === k);
-    if (!row) throw new Error('Instalment not found');
-    if (row.paidAt) throw new Error('This instalment is already marked paid');
-    await prisma.instalmentSchedule.update({ where: { id: row.id }, data: { paidAt: new Date() } });
-    if (a.status === 'disbursed') await advanceLifecycle(a.id, 'repaying', ctx.name);
-    const remaining = a.schedule.filter((s) => !s.paidAt && s.n !== k).length;
-    if (remaining === 0) await advanceLifecycle(a.id, 'closed', ctx.name);
-    await audit(ctx.email, 'advance.instalment_paid', 'SalaryAdvanceApplication', a.id, { n: k, closed: remaining === 0 });
-    revalidateAdmin();
-    return { message: remaining === 0 ? 'Final instalment recorded. Advance closed.' : `Instalment ${k} recorded` };
   });
 }
 

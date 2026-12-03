@@ -27,7 +27,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const loanDone = loan && ['COMPLETED', 'REVERSAL_DUE', 'REVERSED'].includes(loan.status);
   const steps = byPhone
     ? ['Our team calls you to confirm the order', method === 'pay_on_delivery' ? 'We send your invoice; pay cash when it arrives' : 'We send your invoice; pay by cash or bank transfer', 'Delivery team calls before arrival']
-    : [method === 'salary_advance' ? (loan ? (loanDone ? 'Azania Bank approved your Pay Later loan' : 'We confirm your Pay Later loan with Azania Bank') : 'Azania Bank reviews your Pay Later application') : 'Payment confirmed', 'We pack your order at the warehouse', 'Delivery team calls before arrival'];
+    : [
+        method === 'salary_advance' ? (loan ? (loanDone ? 'Azania Bank approved your Pay Later loan' : loan.status === 'FAILED' ? 'Azania Bank did not complete the loan' : 'We confirm your Pay Later loan with Azania Bank') : 'Azania Bank reviews your Pay Later application') : 'Payment confirmed',
+        'We pack your order at the warehouse',
+        loan && loan.status === 'COMPLETED' && loan.cashAmount > 0 ? `Delivery team calls before arrival; pay the ${fmt(loan.cashAmount)} cash part then` : 'Delivery team calls before arrival',
+      ];
   const advStatus = adv ? ADVANCE_STATUS_LABEL[adv.status as AdvanceStatus] : '';
   return (
     <div className="wrap confirm" style={{ maxWidth: 1100, paddingTop: 48 }}>

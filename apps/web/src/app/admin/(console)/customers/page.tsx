@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import { prisma, type Prisma } from '@bt/db';
-import { ADVANCE_STATUS_LABEL, fmtTZS, formatTzPhone, type AdvanceStatus } from '@bt/core';
+import { fmtTZS, formatTzPhone, LOAN_STATUS_LABEL, type LoanStatus } from '@bt/core';
 import { BrandChip, Forbidden, Pager, pageParam } from '@/components/admin/ui';
 import { initials } from '@/lib/format';
 import { adminFilters, orderWhere, REVENUE_STATUSES } from '@/server/admin/context';
+import { payLaterScope } from '@/server/admin/paylater-view';
 import { requireStaff } from '@/server/auth';
 
 export const metadata = { title: 'Customers' };
 
 const CHANNEL: Record<string, string> = { web: 'Web', app: 'App', azania: 'Azania app' };
-const ACTIVE_ADV = ['submitted', 'approved', 'disbursed', 'repaying'];
 const PER = 50;
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -18,6 +18,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const f = await adminFilters(ctx);
   const ow = orderWhere(f);
+  const pl = (await payLaterScope(f.brands)).show;
   const q = (sp.q ?? '').trim().slice(0, 60);
   const digits = q.replace(/\D/g, '');
   const where: Prisma.CustomerWhereInput = {
@@ -35,20 +36,18 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     orderBy: { createdAt: 'desc' },
     include: {
       addresses: { where: { isDefault: true }, take: 1 },
-      orders: { where: ow, orderBy: { createdAt: 'desc' }, select: { brandKey: true, total: true, status: true, channel: true, region: true, advance: { select: { status: true, termMonths: true } } } },
+      orders: { where: ow, orderBy: { createdAt: 'desc' }, select: { brandKey: true, total: true, status: true, channel: true, region: true, advanceLoan: { select: { status: true, tenorMonths: true } } } },
     },
   }),
   ]);
   const rows = customers
     .map((c) => {
       const ltv = c.orders.filter((o) => REVENUE_STATUSES.includes(o.status)).reduce((a, o) => a + o.total, 0);
-      const advs = c.orders.map((o) => o.advance).filter((a): a is NonNullable<typeof a> => !!a);
-      const active = advs.find((a) => ACTIVE_ADV.includes(a.status));
-      const adv = active
-        ? { text: `${ADVANCE_STATUS_LABEL[active.status as AdvanceStatus]} · ${active.termMonths} mo`, color: active.status === 'submitted' ? '#8A5A00' : '#0070A8' }
-        : advs.some((a) => a.status === 'closed')
-          ? { text: 'Completed', color: '#16825D' }
-          : { text: 'None', color: '#8A8EA3' };
+      // Latest Pay Later loan (Azania); repayments are between the customer and Azania Bank.
+      const l = c.orders.find((o) => o.advanceLoan)?.advanceLoan;
+      const adv = l
+        ? { text: `${LOAN_STATUS_LABEL[l.status as LoanStatus] ?? l.status} · ${l.tenorMonths} mo`, color: l.status === 'UNKNOWN' || l.status === 'REVERSAL_DUE' ? '#8A5A00' : l.status === 'COMPLETED' ? '#0070A8' : '#8A8EA3' }
+        : { text: 'None', color: '#8A8EA3' };
       return { c, ltv, adv, brands: [...new Set(c.orders.map((o) => o.brandKey))].sort(), region: c.addresses[0]?.region ?? c.orders[0]?.region ?? '—', channel: CHANNEL[c.orders[0]?.channel ?? ''] ?? '—' };
     });
 
@@ -75,7 +74,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               <th className="hide-sm">Region</th>
               <th className="hide-sm">Channel</th>
               <th className="c hide-sm">Orders</th>
-              <th>Salary Advance</th>
+              {pl && <th>Pay Later</th>}
               <th className="r">Lifetime value</th>
             </tr>
           </thead>
@@ -99,7 +98,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                 <td className="hide-sm">{region}</td>
                 <td className="ad-muted2 hide-sm">{channel}</td>
                 <td className="c hide-sm">{c.orders.length}</td>
-                <td className="cd" style={{ color: adv.color, fontWeight: 500 }}>{adv.text}</td>
+                {pl && <td className="cd" style={{ color: adv.color, fontWeight: 500 }}>{adv.text}</td>}
                 <td className="r cb" style={{ fontWeight: 600 }}>
                   {fmtTZS(ltv)}
                 </td>
@@ -107,7 +106,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
             ))}
             {!rows.length && (
               <tr>
-                <td colSpan={7} className="ad-empty">
+                <td colSpan={pl ? 7 : 6} className="ad-empty">
                   No customers found
                 </td>
               </tr>

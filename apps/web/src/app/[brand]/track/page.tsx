@@ -88,6 +88,22 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
               )}
             </div>
           )}
+          {tr.loan && (
+            <div style={{ margin: '18px 26px 0', borderRadius: 18, background: 'var(--surface)', padding: '14px 18px', fontSize: 14, lineHeight: 1.55, display: 'flex', flexDirection: 'column', gap: 4 }} data-testid="track-paylater">
+              {tr.loan.status === 'UNKNOWN' || tr.loan.status === 'PENDING' ? (
+                <span>{t('plxOrdUnknown', { order: tr.number })}</span>
+              ) : tr.loan.status === 'FAILED' ? (
+                <span>{t('plxOrdFailed')}</span>
+              ) : tr.loan.status === 'COMPLETED' ? (
+                <>
+                  <span>{t('trkPlLoan', { loan: fmt(tr.loan.amount), months: tr.loan.months })}</span>
+                  {tr.loan.cashDue > 0 && <b>{t('plxOrdCash', { cash: fmt(tr.loan.cashDue) })}</b>}
+                </>
+              ) : (
+                <span>{t('trkPlReversed')}</span>
+              )}
+            </div>
+          )}
           <div className="track-body">
             <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
               {tr.steps.map((s) => (

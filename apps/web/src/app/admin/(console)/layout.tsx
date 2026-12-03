@@ -12,6 +12,7 @@ import { bankMode } from '@/server/admin/files';
 import { getPayLaterStates } from '@/server/paylater';
 import { requireStaff } from '@/server/auth';
 import { myOpenTaskCount } from '@/server/tasks';
+import { payLaterScope, payLaterWork } from '@/server/admin/paylater-view';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,7 @@ const TITLES: Record<string, string> = {
   '': 'Dashboard',
   orders: 'Orders',
   invoices: 'Invoices',
-  advance: 'Salary Advance',
+  advance: 'Salary Advance history',
   settlements: 'Azania settlements',
   customers: 'Customers',
   products: 'Products and photos',
@@ -41,14 +42,20 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   // The password page lives inside this layout, so the layout itself must allow a pending password change.
   const ctx = await requireStaff(undefined, { allowPasswordChange: true });
   const f = await adminFilters(ctx);
-  const [counts, branches, myTasks, newOrders, payLater] = await Promise.all([navCounts(ctx, f), branchOptions(), ctx.mustChangePassword ? 0 : myOpenTaskCount(ctx, f.brands), newOrdersSnapshot(ctx), getPayLaterStates()]);
+  const [counts, branches, myTasks, newOrders, payLater, pl] = await Promise.all([navCounts(ctx, f), branchOptions(), ctx.mustChangePassword ? 0 : myOpenTaskCount(ctx, f.brands), newOrdersSnapshot(ctx), getPayLaterStates(), payLaterScope(f.brands)]);
+  // Pay Later pages appear only while Pay Later is on for one of the staff member's brands (or loans there still need work).
+  const plWork = pl.show && ctx.can('advance') ? await payLaterWork(f.brands) : null;
   const nav: { group?: string; href: string; label: string; d: string; perm: string; alt?: string; badge?: number }[] = [
     { group: 'MY WORK', href: '/admin', label: 'Dashboard', d: ICON.dash, perm: 'dashboard' },
     { href: '/admin/tasks', label: 'My tasks', d: ICON.task, perm: 'dashboard', badge: myTasks },
     { group: 'SALES', href: '/admin/orders', label: 'Orders', d: ICON.orders, perm: 'orders', badge: counts.orders },
     { href: '/admin/invoices', label: 'Invoices', d: ICON.invoice, perm: 'invoices' },
-    { href: '/admin/advance', label: 'Salary Advance', d: ICON.adv, perm: 'advance', badge: counts.advances },
-    { href: '/admin/settlements', label: 'Azania settlements', d: ICON.invoice, perm: 'advance' },
+    ...(pl.show
+      ? [
+          { href: '/admin/loans', label: 'Pay Later loans', d: ICON.adv, perm: 'loans' },
+          { href: '/admin/settlements', label: 'Azania settlements', d: ICON.invoice, perm: 'advance', badge: plWork?.action },
+        ]
+      : []),
     { href: '/admin/customers', label: 'Customers', d: ICON.cust, perm: 'customers' },
     { group: 'CATALOGUE', href: '/admin/products', label: 'Products and photos', d: ICON.prod, perm: 'products', badge: counts.drafts },
     { href: '/admin/inventory', label: 'Inventory', d: ICON.inv, perm: 'inventory', badge: counts.lowStock },
@@ -58,7 +65,6 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     { href: '/admin/cms', label: 'Website CMS', d: ICON.cms, perm: 'cms' },
     { group: 'SYSTEM', href: '/admin/tickets', label: 'Support tickets', d: ICON.tk, perm: 'tickets', badge: counts.tickets },
     { href: '/admin/reports', label: 'Reports', d: ICON.rep, perm: 'reports' },
-    { href: '/admin/loans', label: 'Pay Later loans', d: ICON.adv, perm: 'loans' },
     // Store managers reach Settings for the Pay Later switch only ('paylater.toggle').
     { href: '/admin/settings', label: 'Settings and users', d: ICON.set, perm: 'settings', alt: 'paylater.toggle' },
   ];
@@ -101,6 +107,8 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
           })}
         </nav>
         <div className="ad-spacer" />
+        {/* Staff who switch Pay Later always see its state; others only while it is on (or loans need work). */}
+        {(pl.show || ctx.can('settings') || ctx.can('paylater.toggle')) && (
         <div className={`ad-bank ${plOn.length ? '' : 'off'}`} data-testid="side-paylater">
           <span className="ic">
             <img src="/brand/azania-mark.png" alt="" />
@@ -112,6 +120,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
             </small>
           </span>
         </div>
+        )}
         <div className="ad-user">
           <span className="av" aria-hidden="true">
             {initials(ctx.name)}

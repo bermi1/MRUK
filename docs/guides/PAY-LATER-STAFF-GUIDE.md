@@ -66,7 +66,7 @@ Cause: timeout, network error or unreadable reply after the customer confirmed. 
 
 - **Before dispatch** (placed, confirmed, approved, packed): order desk cancels the order. Cash is not collected. The loan moves to **Reversal due** and Finance gets the task "Reverse Pay Later loan for {order}".
 - **Out for delivery:** cannot be cancelled; treat as a return after delivery.
-- **After delivery:** standard returns process (current support page: unused, original packaging, 7 days). Once the item is back and checked, record the return; the loan moves to Reversal due. Refund any cash part collected to the customer.
+- **After delivery:** standard returns process (current support page: unused, original packaging, 7 days). Once the item is back and checked, Finance records the return on the order (Orders › the order › "Item returned"); the loan moves to Reversal due. Refund any cash part collected to the customer.
 - **Finance:** net the reversal against the next Azania settlement, or refund Azania directly (method pending Azania), then mark it **Reversed** with the reference.
 - **Interest on a reversed loan** is for Azania Bank to decide. Do not promise customers anything about interest; direct them to Azania.
 

@@ -21,7 +21,7 @@ export default async function AdminLogin() {
         </div>
         <div>
           <h1>One portal for both brands.</h1>
-          <p>Orders, Azania Bank Salary Advance, catalogue, website content, support and reports, live across every surface.</p>
+          <p>Orders, Pay Later by Azania Bank, catalogue, website content, support and reports, live across every surface.</p>
         </div>
         <div className="ad-row" style={{ gap: 10, fontSize: 12.5, color: '#AEB6D8' }}>
           <img src="/brand/azania-mark.png" alt="" style={{ height: 26, background: '#fff', borderRadius: 6, padding: 2 }} />

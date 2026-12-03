@@ -484,10 +484,10 @@ export async function transitionOrder(number: string, to: OrderStatus, actor: st
   }
   const payLaterLoan = o.paymentMethod === 'salary_advance' && o.status === 'bank_review' ? await assertPayLaterTransition(o.id, to) : false;
   if (!payLaterLoan && o.paymentMethod === 'salary_advance' && o.status === 'bank_review' && (to === 'approved' || to === 'rejected')) {
-    throw new Error('Approve or reject Salary Advance orders from the Salary Advance page');
+    throw new Error('Azania Bank decides earlier Salary Advance orders: ask for the decision on the Salary Advance history page');
   }
   let reversal: Awaited<ReturnType<typeof applyPayLaterCancel>> = null;
-  if (to === 'bank_review' && o.paymentMethod !== 'salary_advance') throw new Error('Only Salary Advance orders go to bank review');
+  if (to === 'bank_review' && o.paymentMethod !== 'salary_advance') throw new Error('Only Pay Later orders wait for Azania Bank');
   await prisma.$transaction(async (tx) => {
     // Pay Later (Azania Partner Advance): cancellation policy (DRAFT) — completed loan → reversal due.
     if (to === 'cancelled' && o.paymentMethod === 'salary_advance') reversal = await applyPayLaterCancel(tx, o, actor);
@@ -540,6 +540,9 @@ export async function transitionOrder(number: string, to: OrderStatus, actor: st
   } catch (e) {
     console.error('[loyalty]', e instanceof Error ? e.message : 'unknown error');
   }
+  // Pay Later: the cash part (order total minus the Azania loan) is collected at the door; a cancel reverses the loan.
+  const loan = o.paymentMethod === 'salary_advance' ? await prisma.advanceLoan.findUnique({ where: { orderId: o.id }, select: { cashAmount: true, status: true } }) : null;
+  const cashDue = loan && loan.cashAmount > 0 && loan.status === 'COMPLETED' ? ` Please have ${fmtTZS(loan.cashAmount)} in cash ready.` : '';
   const msg: Partial<Record<OrderStatus, string>> = {
     ...(o.status === 'placed' ? { approved: `is confirmed: payment of ${fmtTZS(o.total)} received. We are preparing it` } : {}),
     ...(o.status === 'confirmed'
@@ -547,9 +550,9 @@ export async function transitionOrder(number: string, to: OrderStatus, actor: st
       : {}),
     confirmed: `is confirmed. Invoice total: ${fmtTZS(o.total)}`,
     packed: 'is packed at our warehouse',
-    out_for_delivery: 'is out for delivery. Our team will call before arrival',
+    out_for_delivery: `is out for delivery. Our team will call before arrival.${cashDue}`.replace(/\.$/, ''),
     delivered: 'has been delivered. Thank you for shopping with us',
-    cancelled: 'has been cancelled',
+    cancelled: loan?.status === 'REVERSAL_DUE' ? 'has been cancelled. Nothing more is due to us; we have asked Azania Bank to reverse your Pay Later loan. For repayment questions contact Azania Bank' : 'has been cancelled',
   };
   if (msg[to]) await notifyCustomer(o.contactPhone, `${brandName(o.brandKey)}: order ${o.number} ${msg[to]}.`);
 }
@@ -657,12 +660,6 @@ export async function requestBankDecision(applicationId: string, actor: string) 
   if (d.status === 'pending') return d;
   await decideAdvance(applicationId, d.status, actor, d.note);
   return d;
-}
-
-export async function advanceLifecycle(applicationId: string, to: 'disbursed' | 'repaying' | 'closed', actor: string) {
-  const a = await prisma.salaryAdvanceApplication.findUniqueOrThrow({ where: { id: applicationId } });
-  assertAdvanceTransition(a.status as AdvanceStatus, to);
-  await prisma.salaryAdvanceApplication.update({ where: { id: a.id }, data: { status: to, decidedBy: actor } });
 }
 
 /** Contract PDF bytes (regenerated for seeded contracts without a stored PDF). */
