@@ -11,6 +11,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '@prisma/client';
+import { applyBreakGlass } from './break-glass';
 import { discoverPoolerHost, poolerUrls, supabaseRef } from './supabase';
 
 // Accept true/True/"true"/1/yes. On Vercel, run automatically when the database settings
@@ -97,6 +98,8 @@ async function main() {
   prisma = new PrismaClient({ datasources: { db: { url: process.env.DIRECT_URL } } });
   await lockDataApi();
   await resetStaff2fa();
+  // Break-glass sign-in reset (STAFF_RESET_EMAIL + STAFF_RESET_PASSWORD, optional STAFF_RESET_ALL_2FA): docs/runbook.md.
+  await applyBreakGlass(prisma);
   const brands = await prisma.brand.count();
   await prisma.$disconnect();
   if (brands === 0) {

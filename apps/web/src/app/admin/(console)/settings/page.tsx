@@ -1,6 +1,6 @@
 import { prisma, type Prisma } from '@bt/db';
-import { fmtDateTime, ROLE_DEFS } from '@bt/core';
-import { createStaffAction, resetStaffTotpAction, saveNotificationsAction, saveSecurityAction, setTempPasswordAction, updateStaffAction } from '@/app/actions/admin';
+import { effectivePermissions, fmtDateTime, PERMISSION_GROUPS, permissionSummary, ROLE_DEFS, rolePermissions, STAFF_ADMIN_PERMISSION } from '@bt/core';
+import { createStaffAction, resetStaffTotpAction, saveNotificationsAction, saveSecurityAction, setTempPasswordAction, updateStaffAction, updateStaffPermissionsAction } from '@/app/actions/admin';
 import { ActBtn } from '@/components/admin/ActBtn';
 import { AForm } from '@/components/admin/AForm';
 import { Forbidden, Pager, pageParam, Pill } from '@/components/admin/ui';
@@ -12,33 +12,7 @@ import { payLaterAdminStates } from '@/server/paylater';
 
 export const metadata = { title: 'Settings and users' };
 
-const PERMS: [string, string][] = [
-  ['dashboard', 'Dashboard'],
-  ['orders', 'Orders'],
-  ['orders.write', 'Update orders'],
-  ['advance', 'Salary Advance'],
-  ['advance.write', 'Decide advances'],
-  ['invoices', 'Invoices'],
-  ['invoices.write', 'Mark paid / void'],
-  ['customers', 'Customers'],
-  ['products', 'Products'],
-  ['products.write', 'Edit catalogue'],
-  ['inventory', 'Inventory / restock'],
-  ['catalog', 'Brands and categories'],
-  ['promos', 'Promotions'],
-  ['promos.write', 'Edit promotions'],
-  ['cms', 'Website CMS'],
-  ['cms.write', 'Publish CMS'],
-  ['tickets', 'Support tickets'],
-  ['tickets.write', 'Reply to tickets'],
-  ['marketing', 'Campaigns and loyalty'],
-  ['marketing.write', 'Send campaigns, adjust points'],
-  ['reports', 'Reports'],
-  ['loans', 'Pay Later loans dashboard'],
-  ['tasks.all', 'See every team\'s tasks'],
-  ['paylater.toggle', 'Switch Pay Later on/off'],
-  ['settings', 'Settings and users'],
-];
+const PERMS = PERMISSION_GROUPS.flatMap((g) => g.perms);
 // Each switch pauses or allows messages for one kind of routed task. Staff choose their own channels
 // (SMS, WhatsApp, email) in My account; nothing is sent to anyone who has not opted in.
 const NOTIFS: [string, string, string][] = [
@@ -72,6 +46,51 @@ function RoleBoxes({ roles, held }: { roles: { id: string; name: string }[]; hel
         ))}
       </div>
     </fieldset>
+  );
+}
+
+type RoleRow = { id: string; name: string; permissions: string[] };
+
+/**
+ * Per-person permissions: every permission by area, in three states — from the role (ticked, grey),
+ * added (ticked) and removed (unticked, struck through). Full-access roles cannot be reduced.
+ */
+function PermissionsPanel({ u, roles, self }: { u: { id: string; name: string; roleId: string; extraRoles: string[]; grantPermissions: string[]; revokePermissions: string[] }; roles: RoleRow[]; self: boolean }) {
+  const held = [u.roleId, ...u.extraRoles].map((id) => roles.find((r) => r.id === id)).filter((r): r is RoleRow => !!r);
+  const base = rolePermissions({ role: held[0]?.permissions ?? [], extra: held.slice(1).map((r) => r.permissions) });
+  const eff = effectivePermissions({ role: base, grants: u.grantPermissions, revokes: u.revokePermissions });
+  const summary = permissionSummary(held.map((r) => r.name).join(' + ') || u.roleId, u.grantPermissions, u.revokePermissions);
+  if (base.includes('*'))
+    return (
+      <p className="ad-muted2" style={{ fontSize: 12.5, margin: 0 }} data-testid="perm-summary">
+        {summary}. Full access: permissions cannot be added or removed for this role.
+      </p>
+    );
+  return (
+    <details className="ad-more">
+      <summary>Permissions</summary>
+      <p className="ad-muted2" style={{ fontSize: 12.5, margin: '0 0 8px' }} data-testid="perm-summary">
+        {summary}
+      </p>
+      <AForm action={updateStaffPermissionsAction.bind(null, u.id)} submit="Save permissions" className="ad-stack s8" label={`Permissions for ${u.name}`}>
+        {PERMISSION_GROUPS.map((g) => (
+          <fieldset key={g.area} className="ad-permgroup">
+            <legend>{g.area}</legend>
+            {g.perms.map(([p, l]) => {
+              const fromRole = base.includes(p);
+              const locked = self && p === STAFF_ADMIN_PERMISSION && eff.includes(p);
+              return (
+                <label key={p} className="ad-check ad-perm" data-base={fromRole ? '1' : '0'}>
+                  <input type="checkbox" name="perm" value={p} defaultChecked={eff.includes(p)} disabled={locked} aria-label={l} />
+                  {locked && <input type="hidden" name="perm" value={p} />}
+                  <span>{l}</span>
+                </label>
+              );
+            })}
+          </fieldset>
+        ))}
+      </AForm>
+    </details>
   );
 }
 
@@ -161,6 +180,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                                 <input type="checkbox" name="active" defaultChecked={u.active} /> Active (can sign in)
                               </label>
                             </AForm>
+                            <div style={{ marginTop: 8 }}>
+                              <PermissionsPanel u={u} roles={roles} self={u.id === ctx.id} />
+                            </div>
                             <div className="ad-row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
                               {u.id !== ctx.id && (
                                 <ActBtn action={setTempPasswordAction.bind(null, u.id)} className="ad-btn line sm" confirm={`Set a temporary password for ${u.name}? They are signed out and must choose a new password at next sign-in.`} showOk>
@@ -183,6 +205,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                             + {roles.find((x) => x.id === r)?.name ?? r}
                           </Pill>
                         ))}
+                        {(u.grantPermissions.length > 0 || u.revokePermissions.length > 0) && (
+                          <div className="ad-muted2" style={{ fontSize: 11.5, marginTop: 4 }}>
+                            {[u.grantPermissions.length ? `${u.grantPermissions.length} added` : '', u.revokePermissions.length ? `${u.revokePermissions.length} removed` : ''].filter(Boolean).join(', ')}
+                          </div>
+                        )}
                       </td>
                       <td className="ad-muted2" style={{ verticalAlign: 'top' }}>
                         {brandText(u.brands)}

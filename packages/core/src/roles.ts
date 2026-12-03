@@ -71,3 +71,113 @@ export function splitRoles(ticked: readonly string[]): { main: string; extra: st
   if (ids[0] === 'owner') return { main: 'owner', extra: [] };
   return { main: ids[0]!, extra: ids.slice(1) };
 }
+
+// Per-person permission overrides ------------------------------------------------------------
+
+/** The permission that lets someone manage staff, roles and permissions (Admin › Settings). */
+export const STAFF_ADMIN_PERMISSION = 'settings';
+
+/** Every permission the admin checks, grouped by area (labels are what staff see). */
+export const PERMISSION_GROUPS: readonly { area: string; perms: readonly (readonly [string, string])[] }[] = [
+  { area: 'General', perms: [['dashboard', 'Dashboard'], ['tasks.all', "See every team's tasks"], ['reports', 'Reports']] },
+  {
+    area: 'Orders',
+    perms: [
+      ['orders', 'Orders'],
+      ['orders.write', 'Update orders'],
+      ['orders.confirm', 'Confirm orders'],
+      ['orders.dispatch', 'Dispatch and deliver'],
+    ],
+  },
+  {
+    area: 'Finance',
+    perms: [
+      ['payments.approve', 'Approve payments'],
+      ['invoices', 'Invoices'],
+      ['invoices.write', 'Mark paid / void'],
+      ['advance', 'Salary Advance'],
+      ['advance.write', 'Decide advances'],
+      ['loans', 'Pay Later loans dashboard'],
+      ['paylater.toggle', 'Switch Pay Later on/off'],
+    ],
+  },
+  {
+    area: 'Catalogue',
+    perms: [
+      ['products', 'Products'],
+      ['products.write', 'Edit catalogue'],
+      ['inventory', 'Inventory / restock'],
+      ['catalog', 'Brands and categories'],
+    ],
+  },
+  { area: 'Customers and support', perms: [['customers', 'Customers'], ['tickets', 'Support tickets'], ['tickets.write', 'Reply to tickets']] },
+  {
+    area: 'Marketing',
+    perms: [
+      ['marketing', 'Campaigns and loyalty'],
+      ['marketing.write', 'Send campaigns, adjust points'],
+      ['promos', 'Promotions'],
+      ['promos.write', 'Edit promotions'],
+    ],
+  },
+  { area: 'Website', perms: [['cms', 'Website CMS'], ['cms.write', 'Publish CMS']] },
+  { area: 'Administration', perms: [['settings', 'Settings, staff and permissions']] },
+];
+
+export const ALL_PERMISSIONS: readonly string[] = PERMISSION_GROUPS.flatMap((g) => g.perms.map(([p]) => p));
+
+export interface PermissionInput {
+  /** Permissions of the main role. */
+  role: readonly string[];
+  /** Permissions of each extra role. */
+  extra?: readonly (readonly string[])[];
+  /** Added for this person only. */
+  grants?: readonly string[];
+  /** Removed for this person only. */
+  revokes?: readonly string[];
+}
+
+/** Permissions from the roles alone (main ∪ extra roles), before per-person changes. */
+export function rolePermissions(i: Pick<PermissionInput, 'role' | 'extra'>): string[] {
+  return [...new Set([...i.role, ...(i.extra ?? []).flat()])];
+}
+
+/**
+ * The ONE place effective permissions are worked out: (role ∪ extra roles ∪ grants) − revokes.
+ * A removal wins over the role and over an addition. Full access ('*', Admin / Management) cannot be
+ * reduced, so an owner can never be locked out by a removal.
+ */
+export function effectivePermissions(i: PermissionInput): string[] {
+  const all = [...new Set([...rolePermissions(i), ...(i.grants ?? [])])];
+  if (all.includes('*')) return all;
+  const revoked = new Set(i.revokes ?? []);
+  return all.filter((p) => !revoked.has(p));
+}
+
+export function hasPermission(perms: readonly string[], p: string): boolean {
+  return perms.includes('*') || perms.includes(p);
+}
+
+export class PermissionChangeError extends Error {}
+
+/**
+ * Turn the ticked permissions for a person into stored additions and removals relative to their roles.
+ * Unknown permission names are ignored. Full-access roles store nothing. Nobody can remove their own
+ * staff-management permission (self = the person editing is the person edited).
+ */
+export function permissionOverrides(base: readonly string[], ticked: readonly string[], opts: { self?: boolean; current?: readonly string[] } = {}): { grants: string[]; revokes: string[] } {
+  if (base.includes('*')) return { grants: [], revokes: [] };
+  const known = new Set(ALL_PERMISSIONS);
+  const want = new Set(ticked.filter((p) => known.has(p)));
+  const grants = ALL_PERMISSIONS.filter((p) => want.has(p) && !base.includes(p));
+  const revokes = ALL_PERMISSIONS.filter((p) => !want.has(p) && base.includes(p));
+  if (opts.self && hasPermission(opts.current ?? base, STAFF_ADMIN_PERMISSION) && !want.has(STAFF_ADMIN_PERMISSION))
+    throw new PermissionChangeError('You cannot remove your own staff-management permission');
+  return { grants, revokes };
+}
+
+/** "Role: Finance + 2 added, 1 removed" (or just "Role: Finance"). */
+export function permissionSummary(roleName: string, grants: readonly string[], revokes: readonly string[]): string {
+  const parts = [grants.length ? `${grants.length} added` : '', revokes.length ? `${revokes.length} removed` : ''].filter(Boolean);
+  return `Role: ${roleName}${parts.length ? ` + ${parts.join(', ')}` : ''}`;
+}

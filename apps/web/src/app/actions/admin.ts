@@ -20,7 +20,7 @@ import { integrations } from '@/server/integrations';
 import { advanceLifecycle, CheckoutError, createShopSale, decideAdvance, invoiceLink, requestBankDecision, transitionOrder, editOrderItems } from '@/server/orders';
 import { env } from '@/server/env';
 import { limit } from '@/server/ratelimit';
-import { AMBASSADOR_DEFAULTS, ambassadorTotals, normaliseCode, normalizeTzPhone, REGIONS, SHOP_PAYMENT_METHODS, splitRoles, suggestAmbassadorCode } from '@bt/core';
+import { AMBASSADOR_DEFAULTS, ambassadorTotals, effectivePermissions, permissionOverrides, rolePermissions, normaliseCode, normalizeTzPhone, REGIONS, SHOP_PAYMENT_METHODS, splitRoles, suggestAmbassadorCode } from '@bt/core';
 import { RateLimitError } from '@/server/ratelimit';
 import { setPayLater } from '@/server/paylater';
 import { recordPayLaterReturn, resolveUnknownLoan, setSettlementStatus } from '@/server/azania-advance';
@@ -988,6 +988,36 @@ export async function updateStaffAction(id: string, fd: FormData): Promise<Actio
     await audit(ctx.email, 'staff.update', 'StaffUser', u.id, { roles: { from: [u.roleId, ...u.extraRoles], to: [roleId, ...extraRoles] }, brands, active });
     revalidateAdmin();
     return { message: 'Saved' };
+  });
+}
+
+/**
+ * Per-person permission changes on top of the role preset: the ticked "perm" boxes are stored as
+ * additions and removals relative to the person's roles. Takes effect on their next request.
+ */
+export async function updateStaffPermissionsAction(id: string, fd: FormData): Promise<ActionResult<Msg>> {
+  return run('settings', async (ctx) => {
+    const u = await prisma.staffUser.findUnique({ where: { id: idZ.parse(id) }, include: { role: true } });
+    if (!u) throw new Error('User not found');
+    const ticked = z.array(z.string().max(40)).max(100).parse(fd.getAll('perm'));
+    const extra = u.extraRoles.length ? await prisma.role.findMany({ where: { id: { in: u.extraRoles } }, select: { permissions: true } }) : [];
+    const roles = { role: u.role.permissions, extra: extra.map((r) => r.permissions) };
+    const current = effectivePermissions({ ...roles, grants: u.grantPermissions, revokes: u.revokePermissions });
+    let next: { grants: string[]; revokes: string[] };
+    try {
+      next = permissionOverrides(rolePermissions(roles), ticked, { self: u.id === ctx.id, current });
+    } catch (e) {
+      throw new AuthError(e instanceof Error ? e.message : 'Not allowed');
+    }
+    const added = next.grants.filter((p) => !u.grantPermissions.includes(p));
+    const removed = next.revokes.filter((p) => !u.revokePermissions.includes(p));
+    const unAdded = u.grantPermissions.filter((p) => !next.grants.includes(p));
+    const unRemoved = u.revokePermissions.filter((p) => !next.revokes.includes(p));
+    if (!added.length && !removed.length && !unAdded.length && !unRemoved.length) return { message: 'No changes' };
+    await prisma.staffUser.update({ where: { id: u.id }, data: { grantPermissions: next.grants, revokePermissions: next.revokes } });
+    await audit(ctx.email, 'staff.permissions', 'StaffUser', u.id, { added, removed, addedUndone: unAdded, removedUndone: unRemoved, now: { added: next.grants, removed: next.revokes } });
+    revalidateAdmin();
+    return { message: 'Permissions saved' };
   });
 }
 

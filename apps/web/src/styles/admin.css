@@ -594,3 +594,12 @@ a.ad-stat:hover { background: #eceef4; }
   /* With an order picked, its detail comes first on a phone; the list follows */
   .ad-detail.picked > aside { order: -1; }
 }
+/* Per-person permissions: from role (grey), added (ticked), removed (struck through). */
+.ad-permgroup { border: 0; padding: 0; margin: 0 0 4px; }
+.ad-permgroup legend { padding: 0; font-size: 11.5px; font-weight: 600; color: var(--muted, #6B7085); text-transform: uppercase; letter-spacing: .04em; }
+.ad-perm { min-height: 44px; }
+.ad-perm[data-base="1"] input:checked + span, .ad-perm[data-base="1"] input:checked ~ span { color: var(--muted, #6B7085); }
+.ad-perm[data-base="1"] input:not(:checked) ~ span { text-decoration: line-through; color: #A3283A; }
+.ad-perm[data-base="1"] input:not(:checked) ~ span::after { content: ' · removed'; text-decoration: none; display: inline-block; margin-left: 4px; font-size: 11.5px; }
+.ad-perm[data-base="0"] input:checked ~ span { font-weight: 500; }
+.ad-perm[data-base="0"] input:checked ~ span::after { content: ' · added'; display: inline-block; margin-left: 4px; font-size: 11.5px; color: #16825D; }

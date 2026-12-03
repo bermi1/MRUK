@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { authenticator } from 'otplib';
 import { decrypt, encrypt, hashPassword, prisma, sha256, verifyPassword } from '@bt/db';
-import { normalizeTzPhone } from '@bt/core';
+import { effectivePermissions, hasPermission, normalizeTzPhone } from '@bt/core';
 import { checkStaffPassword } from '@/lib/password';
 import { siteName } from '@/lib/site';
 import { audit } from './audit';
@@ -160,8 +160,9 @@ type StaffSession = NonNullable<Awaited<ReturnType<typeof currentStaffSession>>>
 /** Build the staff context from a signed-in session (shared with route handlers). */
 export function staffContextOf(s: StaffSession): StaffContext {
   const staff = s.staff!;
-  const permissions = [...new Set([...staff.role.permissions, ...s.extraRoles.flatMap((r) => r.permissions)])];
-  const can = (p: string) => permissions.includes('*') || permissions.includes(p);
+  // (role ∪ extra roles ∪ added) − removed: computed in one place (@bt/core effectivePermissions).
+  const permissions = effectivePermissions({ role: staff.role.permissions, extra: s.extraRoles.map((r) => r.permissions), grants: staff.grantPermissions, revokes: staff.revokePermissions });
+  const can = (p: string) => hasPermission(permissions, p);
   return {
     id: staff.id,
     sessionId: s.id,

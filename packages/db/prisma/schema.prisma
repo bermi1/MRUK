@@ -505,6 +505,10 @@ model StaffUser {
   roleId        String
   /// Other departments this person also covers (role ids). Permissions and task queues are the union with roleId.
   extraRoles    String[]  @default([])
+  /// Permissions added for this person only, on top of their roles.
+  grantPermissions  String[] @default([])
+  /// Permissions removed for this person only (wins over roles and additions; cannot reduce full access).
+  revokePermissions String[] @default([])
   brands        String[] // brand scopes; empty = none, ["*"] = all
   branch        String    @default("All branches")
   active        Boolean   @default(true)
