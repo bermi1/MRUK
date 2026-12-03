@@ -77,7 +77,7 @@ export default async function AccountPage() {
         <section className="ad-card ad-stack s8" data-testid="my-notifications">
           <div>
             <h2 className="ad-h">Task notifications</h2>
-            <p className="ad-sub">When work is routed to you or your team (new order to pack, Pay Later application, ticket, low stock), we can also tell you by message. Off unless you switch it on.</p>
+            <p className="ad-sub">When work is routed to you or your team (new order to pack, Pay Later bank check, ticket, low stock), we can also tell you by message. Off unless you switch it on.</p>
           </div>
           <AForm action={saveMyNotificationsAction} submit="Save notifications" className="ad-stack s8" label="Task notifications">
             <label className="ad-field">

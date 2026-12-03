@@ -29,6 +29,8 @@ export async function accountData(c: Customer, brand: BrandKey) {
         events: { select: { status: true, at: true }, orderBy: { at: 'asc' } },
         advance: { select: { status: true, termMonths: true, monthly: true, total: true, accountLast4: true, createdAt: true, schedule: { orderBy: { n: 'asc' }, select: { n: true, dueDate: true, amount: true, paidAt: true } }, contract: { select: { number: true, signedAt: true } } } },
         invoices: { where: { status: { not: 'void' } }, select: { number: true }, take: 1 },
+        advanceLoan: { select: { status: true, amount: true, cashAmount: true, tenorMonths: true, outstandingAmount: true, accountLast4: true } },
+        payments: { where: { method: 'cash' }, select: { status: true } },
       },
     }),
     prisma.order.count({ where: { brandKey: other, ...ownOrders(c) } }),
@@ -65,6 +67,18 @@ export async function accountData(c: Customer, brand: BrandKey) {
         return { ...i, img: p?.img ?? '', sub: p?.sub ?? '', available: !!p && p.stock > 0 };
       }),
       invoice: o.invoices[0]?.number ?? null,
+      // Pay Later (Azania Partner Advance): Azania collects repayments; we show the loan and the cash part.
+      loan: o.advanceLoan
+        ? {
+            status: o.advanceLoan.status,
+            amount: o.advanceLoan.amount,
+            months: o.advanceLoan.tenorMonths,
+            total: o.advanceLoan.outstandingAmount,
+            last4: o.advanceLoan.accountLast4,
+            cash: o.advanceLoan.cashAmount,
+            cashDue: o.advanceLoan.status === 'COMPLETED' && o.payments.some((p) => p.status === 'pending'),
+          }
+        : null,
       advance: adv && prog
         ? {
             status: adv.status,

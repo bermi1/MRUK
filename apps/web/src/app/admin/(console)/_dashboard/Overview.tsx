@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { prisma } from '@bt/db';
 import { fmtTZS, PAYMENT_METHOD_INFO, paymentLabel, type PaymentMethod } from '@bt/core';
 import { BrandChip, BrandMark, Kpi, Meter, OrderPill } from '@/components/admin/ui';
-import { durationLabel, LOW_STOCK, REORDER_STOCK, isoDayEAT, monthName, orderWhere, REVENUE_STATUSES, startOfDayEAT, startOfMonthEAT, type AdminFilters } from '@/server/admin/context';
+import { LOW_STOCK, REORDER_STOCK, isoDayEAT, monthName, orderWhere, REVENUE_STATUSES, startOfDayEAT, startOfMonthEAT, type AdminFilters } from '@/server/admin/context';
 import type { StaffContext } from '@/server/auth';
+import { payLaterWork } from '@/server/admin/paylater-view';
 
 const CHANNEL: Record<string, string> = { web: 'Web', app: 'App', azania: 'Azania app' };
 const MIX_COLOR: Record<string, string> = { salary_advance: '#0098DA', azania_account: '#12164A', card: '#A7A9AC', pay_before_delivery: '#5E6378', pay_on_delivery: '#D5D7E0' };
@@ -16,7 +17,7 @@ function delta(now: number, before: number, label: string) {
 }
 
 /** Owner / manager: the full multi-brand view, brands side by side (unchanged from the original dashboard). */
-export async function Overview({ ctx, f }: { ctx: StaffContext; f: AdminFilters }) {
+export async function Overview({ ctx, f, payLater }: { ctx: StaffContext; f: AdminFilters; payLater: boolean }) {
   const ow = orderWhere(f);
   const now = new Date();
   const today = startOfDayEAT(now);
@@ -26,35 +27,37 @@ export async function Overview({ ctx, f }: { ctx: StaffContext; f: AdminFilters 
   const days14 = new Date(today.getTime() - 13 * 86_400_000);
   const rev = { ...ow, status: { in: REVENUE_STATUSES } };
 
-  const [ordersToday, ordersYesterday, revMonth, revLast, awaiting, decided, lowStock, reorder, recent, bars, mix, regions] = await Promise.all([
+  const [ordersToday, ordersYesterday, revMonth, revLast, toDispatch, lowStock, reorder, recent, bars, mix, regions] = await Promise.all([
     prisma.order.count({ where: { ...ow, createdAt: { gte: today } } }),
     prisma.order.count({ where: { ...ow, createdAt: { gte: yesterday, lt: today } } }),
     prisma.order.aggregate({ where: { ...rev, createdAt: { gte: month } }, _sum: { total: true } }),
     prisma.order.aggregate({ where: { ...rev, createdAt: { gte: lastMonth, lt: month } }, _sum: { total: true } }),
-    prisma.salaryAdvanceApplication.findMany({ where: { status: 'submitted', order: ow }, select: { createdAt: true } }),
-    prisma.salaryAdvanceApplication.findMany({ where: { decidedAt: { gte: new Date(now.getTime() - 30 * 86_400_000) }, order: ow }, select: { createdAt: true, decidedAt: true } }),
+    prisma.order.count({ where: { ...ow, status: { in: ['approved', 'packed'] } } }),
     prisma.product.count({ where: { brandKey: { in: f.brands }, price: { gt: 0 }, stock: { lte: LOW_STOCK } } }),
     prisma.product.count({ where: { brandKey: { in: f.brands }, price: { gt: 0 }, stock: { lte: REORDER_STOCK } } }),
     ctx.can('orders') ? prisma.order.findMany({ where: ow, orderBy: { createdAt: 'desc' }, take: 6 }) : Promise.resolve([]),
-    prisma.order.findMany({ where: { ...rev, createdAt: { gte: days14 } }, select: { total: true, paymentMethod: true, createdAt: true } }),
+    prisma.order.findMany({ where: { ...rev, createdAt: { gte: days14 } }, select: { total: true, createdAt: true, advanceLoan: { select: { amount: true, status: true } } } }),
     prisma.order.groupBy({ by: ['paymentMethod'], where: { ...ow, createdAt: { gte: month }, status: { notIn: ['cancelled'] } }, _count: { _all: true } }),
     prisma.order.groupBy({ by: ['region'], where: { ...rev, createdAt: { gte: month } }, _sum: { total: true }, orderBy: { _sum: { total: 'desc' } }, take: 6 }),
   ]);
 
-  const [bRev, bOrders, bApps, bWaiting, bLow] = await Promise.all([
+  const [bRev, bOrders, bLoans, bCheck, bLow, work] = await Promise.all([
     prisma.order.groupBy({ by: ['brandKey'], where: { ...rev, createdAt: { gte: month } }, _sum: { total: true } }),
     prisma.order.groupBy({ by: ['brandKey'], where: { ...ow, createdAt: { gte: month } }, _count: { _all: true } }),
-    prisma.order.groupBy({ by: ['brandKey'], where: { ...ow, createdAt: { gte: month }, advance: { isNot: null } }, _count: { _all: true } }),
-    prisma.order.groupBy({ by: ['brandKey'], where: { ...ow, advance: { is: { status: 'submitted' } } }, _count: { _all: true } }),
+    // Pay Later: loans Azania completed this month (Azania loan part only), and loans that need a bank check.
+    payLater ? prisma.advanceLoan.groupBy({ by: ['brandKey'], where: { brandKey: { in: f.brands }, completedAt: { gte: month }, status: { in: ['COMPLETED', 'REVERSAL_DUE', 'REVERSED'] } }, _sum: { amount: true }, _count: { _all: true } }) : Promise.resolve([]),
+    payLater ? prisma.advanceLoan.groupBy({ by: ['brandKey'], where: { brandKey: { in: f.brands }, status: 'UNKNOWN' }, _count: { _all: true } }) : Promise.resolve([]),
     prisma.product.groupBy({ by: ['brandKey'], where: { brandKey: { in: f.brands }, price: { gt: 0 }, stock: { lte: LOW_STOCK } }, _count: { _all: true } }),
+    payLater ? payLaterWork(f.brands) : Promise.resolve(null),
   ]);
   const perf = (b: string | null) => {
     const pick = <T extends { brandKey: string }>(rows: T[], v: (r: T) => number) => rows.filter((r) => !b || r.brandKey === b).reduce((a, r) => a + v(r), 0);
     return {
       sales: pick(bRev, (r) => r._sum.total ?? 0),
       orders: pick(bOrders, (r) => r._count._all),
-      apps: pick(bApps, (r) => r._count._all),
-      waiting: pick(bWaiting, (r) => r._count._all),
+      loans: pick(bLoans, (r) => r._count._all),
+      loanSum: pick(bLoans, (r) => r._sum.amount ?? 0),
+      check: pick(bCheck, (r) => r._count._all),
       low: pick(bLow, (r) => r._count._all),
     };
   };
@@ -64,8 +67,6 @@ export async function Overview({ ctx, f }: { ctx: StaffContext; f: AdminFilters 
   const dToday = delta(ordersToday, ordersYesterday, 'yesterday');
   const revNow = revMonth._sum.total ?? 0;
   const dRev = delta(revNow, revLast._sum.total ?? 0, monthName(lastMonth));
-  const avgDecision = decided.length ? decided.reduce((a, d) => a + (d.decidedAt!.getTime() - d.createdAt.getTime()), 0) / decided.length : 0;
-  const oldest = awaiting.length ? Math.max(...awaiting.map((a) => now.getTime() - a.createdAt.getTime())) : 0;
 
   // 14-day stacked bars
   const dayKeys = Array.from({ length: 14 }, (_, i) => isoDayEAT(new Date(days14.getTime() + i * 86_400_000)));
@@ -73,12 +74,14 @@ export async function Overview({ ctx, f }: { ctx: StaffContext; f: AdminFilters 
   for (const o of bars) {
     const b = buckets.get(isoDayEAT(o.createdAt));
     if (!b) continue;
-    if (o.paymentMethod === 'salary_advance') b.sa += o.total;
-    else b.pf += o.total;
+    // Pay Later orders: the Azania loan part; any cash part counts as paid by the customer.
+    const loan = o.advanceLoan && o.advanceLoan.status === 'COMPLETED' ? o.advanceLoan.amount : 0;
+    b.sa += loan;
+    b.pf += o.total - loan;
   }
   const maxDay = Math.max(1, ...[...buckets.values()].map((b) => b.pf + b.sa));
   const mixTotal = mix.reduce((a, m) => a + m._count._all, 0) || 1;
-  const mixRows = (Object.keys(PAYMENT_METHOD_INFO) as PaymentMethod[]).map((k) => ({ k, pct: Math.round(((mix.find((m) => m.paymentMethod === k)?._count._all ?? 0) / mixTotal) * 100) }));
+  const mixRows = (Object.keys(PAYMENT_METHOD_INFO) as PaymentMethod[]).filter((k) => payLater || k !== 'salary_advance' || mix.some((m) => m.paymentMethod === k)).map((k) => ({ k, pct: Math.round(((mix.find((m) => m.paymentMethod === k)?._count._all ?? 0) / mixTotal) * 100) }));
   const regionMax = Math.max(1, ...regions.map((r) => r._sum.total ?? 0));
 
   return (
@@ -86,7 +89,11 @@ export async function Overview({ ctx, f }: { ctx: StaffContext; f: AdminFilters 
       <div className="ad-grid4">
         <Kpi label="Orders today" value={ordersToday.toLocaleString('en-US')} delta={dToday.text} color={dToday.up ? '#16825D' : '#B4462E'} />
         <Kpi label={`Revenue, ${monthName(now)}`} value={`TZS ${millions(revNow)}`} delta={dRev.text} color={dRev.up ? '#16825D' : '#B4462E'} />
-        <Kpi label="Awaiting Azania Bank" value={awaiting.length} delta={avgDecision ? `Avg. approval ${durationLabel(avgDecision)}` : oldest ? `Oldest waiting ${durationLabel(oldest)}` : 'Queue is clear'} color="#0070A8" />
+        {work ? (
+          <Kpi label="Pay Later to act on" value={work.action} delta={work.action ? `${work.unknown} bank check · ${work.overdue.n} settlement overdue · ${work.reversals.n} reversal` : 'All loans settled on time'} color={work.action ? '#B4462E' : '#16825D'} />
+        ) : (
+          <Kpi label="Cleared to dispatch" value={toDispatch} delta={toDispatch ? 'Paid or confirmed, not yet sent' : 'Nothing waiting'} color="#0070A8" />
+        )}
         <Kpi label="Low-stock SKUs" value={lowStock} delta={reorder ? `${reorder} need reorder today` : 'Stock healthy'} color={reorder ? '#B4462E' : '#16825D'} />
       </div>
 
@@ -112,11 +119,13 @@ export async function Overview({ ctx, f }: { ctx: StaffContext; f: AdminFilters 
                 <div className="v">{data.orders.toLocaleString('en-US')}</div>
                 <div className="d">Placed this month</div>
               </div>
-              <div>
-                <div className="l">Salary Advance</div>
-                <div className="v">{data.apps}</div>
-                <div className="d">{data.waiting ? `${data.waiting} awaiting Azania Bank` : 'None waiting'}</div>
-              </div>
+              {payLater && (
+                <div>
+                  <div className="l">Pay Later loans</div>
+                  <div className="v">{data.loans}</div>
+                  <div className="d">{data.check ? `${data.check} need bank check` : `TZS ${millions(data.loanSum)} from Azania`}</div>
+                </div>
+              )}
               <div>
                 <div className="l">Low stock</div>
                 <div className="v" style={data.low ? { color: '#B4462E' } : undefined}>
@@ -140,19 +149,21 @@ export async function Overview({ ctx, f }: { ctx: StaffContext; f: AdminFilters 
             <div className="ad-legend">
               <span>
                 <i style={{ background: '#12164A' }} />
-                Paid in full
+                Paid by customer
               </span>
-              <span>
-                <i style={{ background: '#0098DA' }} />
-                Salary Advance
-              </span>
+              {payLater && (
+                <span>
+                  <i style={{ background: '#0098DA' }} />
+                  Azania loan (Pay Later)
+                </span>
+              )}
             </div>
           </div>
-          <div className="ad-bars" role="img" aria-label="Daily revenue for the last 14 days, split by paid in full and Salary Advance">
+          <div className="ad-bars" role="img" aria-label="Daily revenue for the last 14 days, split by paid by the customer and Azania Pay Later loans">
             {dayKeys.map((k) => {
               const b = buckets.get(k)!;
               return (
-                <div className="b" key={k} title={`${k}: paid in full ${fmtTZS(b.pf)}, Salary Advance ${fmtTZS(b.sa)}`}>
+                <div className="b" key={k} title={`${k}: paid by customer ${fmtTZS(b.pf)}${payLater ? `, Azania loans ${fmtTZS(b.sa)}` : ''}`}>
                   <div className="sa" style={{ height: `${(b.sa / maxDay) * 100}%` }} />
                   <div className="pf" style={{ height: `${(b.pf / maxDay) * 100}%` }} />
                 </div>

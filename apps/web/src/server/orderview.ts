@@ -72,6 +72,8 @@ export async function trackView(number: string, access: TrackAccess) {
     eta: status === 'out_for_delivery' ? deliveryEta(o.region) : null,
     items: o.items.map((i) => ({ name: i.name, qty: i.qty, line: i.price * i.qty })),
     steps: trackingSteps(status, method).map((s, i) => ({ ...s, key: keys[i]!, at: dated?.[i]?.at ?? null })),
+    // Pay Later: the Azania loan, and the cash part still due at the door (collected on delivery).
+    loan: o.advanceLoan ? { status: o.advanceLoan.status, amount: o.advanceLoan.amount, months: o.advanceLoan.tenorMonths, cashDue: o.advanceLoan.status === 'COMPLETED' && !closed && status !== 'delivered' ? o.advanceLoan.cashAmount : 0 } : null,
   };
 }
 

@@ -113,7 +113,7 @@ test('storekeeper: cleared-to-dispatch queue, one-click steps with SMS, picking 
   const o = await c.order.findFirstOrThrow({ where: { brandKey: 'mruk', status: 'approved' }, orderBy: { createdAt: 'desc' } });
   await signIn(page, 'daudi@mruk.co.tz');
   await page.goto('/admin/orders');
-  await expect(page.getByTestId('queue-dispatch')).toContainText('Cleared · to dispatch');
+  await expect(page.getByTestId('queue-approved')).toContainText('Cleared to dispatch');
   // The Storekeeper opens on their own queue.
   await expect(page.getByRole('link', { name: /Cleared to dispatch/ })).toHaveAttribute('aria-current', 'true');
   // Typing the order number opens it.

@@ -11,14 +11,12 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import {
   ADVANCE_TERMS,
-  buildSchedule,
   deliveryFee,
-  monthlyInstalment,
-  normaliseNida,
   orderNumber,
+  settlementBatchDate,
+  settlementDueBy,
   REGIONS,
   ROLE_DEFS,
-  type AdvanceStatus,
   type OrderStatus,
   type PaymentMethod,
   pointsForOrder,
@@ -26,7 +24,7 @@ import {
   type TaskEvent,
   type TaskSpec,
 } from '@bt/core';
-import { encrypt, hashPassword, prisma, sha256 } from './index';
+import { encrypt, hashPassword, prisma } from './index';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
@@ -330,6 +328,8 @@ async function main() {
     prisma.auditLog.deleteMany(),
     prisma.ticketMessage.deleteMany(),
     prisma.ticket.deleteMany(),
+    prisma.loanSettlement.deleteMany(),
+    prisma.advanceLoan.deleteMany(),
     prisma.contract.deleteMany(),
     prisma.instalmentSchedule.deleteMany(),
     prisma.salaryAdvanceApplication.deleteMany(),
@@ -494,7 +494,7 @@ async function main() {
     const perDay = 2 + Math.floor(rnd() * 3);
     for (let k = 0; k < perDay; k++) {
       const ci = Math.floor(rnd() * CUSTOMERS.length);
-      const [name, phone, region, employer, title, salary] = CUSTOMERS[ci]!;
+      const [name, phone, region] = CUSTOMERS[ci]!;
       const brandKey = rnd() < 0.62 ? 'mruk' : 'skywood';
       const pool = visible.filter((p) => p.brand === brandKey);
       const items = [pick(pool)];
@@ -506,14 +506,19 @@ async function main() {
       const total = subtotal + delivery;
       const createdAt = new Date(now - day * 86_400_000 - Math.floor(rnd() * 10) * 3_600_000);
       // Older orders are further along the pipeline.
-      const progress: OrderStatus[] = day > 6 ? ['delivered'] : day > 3 ? ['delivered', 'out_for_delivery', 'packed'] : day > 1 ? ['approved', 'packed', 'out_for_delivery'] : method === 'salary_advance' ? ['bank_review'] : ['approved', 'placed'];
+      const progress: OrderStatus[] = day > 6 ? ['delivered'] : day > 3 ? ['delivered', 'out_for_delivery', 'packed'] : day > 1 ? ['approved', 'packed', 'out_for_delivery'] : ['approved', 'placed'];
       let status = pick(progress);
-      if (method !== 'salary_advance' && status === 'bank_review') status = 'approved';
-      if (method === 'salary_advance' && day <= 1) status = 'bank_review';
+      // Pay Later (Azania Partner Advance): the loan is booked instantly; now and then Azania gives no answer.
+      if (method === 'salary_advance' && status === 'placed') status = rnd() < 0.3 ? 'bank_review' : 'approved';
       if (rnd() < 0.04 && day > 2) status = method === 'salary_advance' ? 'rejected' : 'cancelled';
+      if (method === 'salary_advance' && day > 2 && day < 8 && rnd() < 0.05) status = 'cancelled';
       const seq = brandKey === 'mruk' ? counters.mruk++ : counters.skywood++;
       const months = method === 'salary_advance' ? pick(ADVANCE_TERMS) : null;
-      const channel = method === 'salary_advance' && rnd() < 0.35 ? 'azania' : pick(['web', 'web', 'app']);
+      // Demo Azania limit: the loan covers up to it; the rest is cash on delivery.
+      const loanAmount = method === 'salary_advance' ? Math.min(total, pick([500_000, 1_000_000, 2_000_000, 3_000_000])) : 0;
+      const loanStatus = method !== 'salary_advance' ? null : status === 'bank_review' ? 'UNKNOWN' : status === 'rejected' ? 'FAILED' : status === 'cancelled' ? 'REVERSAL_DUE' : 'COMPLETED';
+      const booked = loanStatus === 'COMPLETED' || loanStatus === 'REVERSAL_DUE';
+      const channel = pick(['web', 'web', 'app']);
       const order = await prisma.order.create({
         data: {
           number: orderNumber(brandKey, seq),
@@ -536,64 +541,67 @@ async function main() {
           items: { create: items.map((p) => ({ productId: p.id, name: p.name, model: p.model, price: p.price, qty: 1 })) },
           events: { create: [{ status: 'placed', note: 'Order placed', at: createdAt, actor: 'customer' }, ...(status !== 'placed' ? [{ status, note: 'Seeded status', at: new Date(createdAt.getTime() + 3_600_000), actor: 'system' }] : [])] },
           payments: {
-            create: {
-              method,
-              amount: total,
-              status: method === 'salary_advance' ? (status === 'rejected' ? 'failed' : status === 'bank_review' ? 'pending' : 'captured') : method === 'pay_on_delivery' ? (status === 'delivered' ? 'captured' : 'pending') : status === 'placed' ? 'pending' : 'captured',
-              reference: `MOCK-${seq}`,
-              createdAt,
-            },
+            create:
+              method === 'salary_advance'
+                ? // Pay Later: the loan part is paid by Azania; the cash part is collected at delivery.
+                  booked
+                  ? [
+                      { method, amount: loanAmount, status: status === 'cancelled' ? 'refunded' : 'captured', reference: `CBS${seq}`, createdAt },
+                      ...(total > loanAmount ? [{ method: 'cash', amount: total - loanAmount, status: status === 'delivered' ? 'captured' : status === 'cancelled' ? 'failed' : 'pending', reference: status === 'delivered' ? 'CASH-ON-DELIVERY' : '', createdAt }] : []),
+                    ]
+                  : []
+                : {
+                    method,
+                    amount: total,
+                    status: method === 'pay_on_delivery' ? (status === 'delivered' ? 'captured' : 'pending') : status === 'placed' ? 'pending' : status === 'cancelled' ? 'refunded' : 'captured',
+                    reference: `MOCK-${seq}`,
+                    createdAt,
+                  },
           },
         },
       });
       made++;
-      if (!['placed', 'cancelled'].includes(status)) {
-        await prisma.invoice.create({ data: { number: `INV-${createdAt.getUTCFullYear()}-${String(counters.invoice++).padStart(5, '0')}`, orderId: order.id, amount: total, status: status === 'delivered' || method !== 'pay_on_delivery' ? 'paid' : 'issued', issuedAt: createdAt } });
+      if (!['placed', 'cancelled', 'bank_review', 'rejected'].includes(status)) {
+        const cashOpen = method === 'pay_on_delivery' || (method === 'salary_advance' && total > loanAmount);
+        await prisma.invoice.create({ data: { number: `INV-${createdAt.getUTCFullYear()}-${String(counters.invoice++).padStart(5, '0')}`, orderId: order.id, amount: total, status: status === 'delivered' || !cashOpen ? 'paid' : 'issued', issuedAt: createdAt } });
       }
-      if (method === 'salary_advance' && months) {
-        const monthly = monthlyInstalment(total, months);
-        const advStatus: AdvanceStatus = status === 'bank_review' ? 'submitted' : status === 'rejected' ? 'rejected' : day > 6 ? 'repaying' : day > 3 ? 'disbursed' : 'approved';
-        const nida = normaliseNida(`19${80 + (ci % 15)}0101${String(10000 + ci * 37).padStart(5, '0')}00001${String(10 + ci).slice(-2)}`)!;
-        const account = `01${String(1000000000 + ci * 7919).slice(0, 10)}`;
-        const app = await prisma.salaryAdvanceApplication.create({
+      if (method === 'salary_advance' && months && loanStatus) {
+        const account = `0210${String(100000000 + ci * 7919).slice(0, 9)}`;
+        const completedAt = booked ? new Date(createdAt.getTime() + 60_000) : null;
+        const interest = Math.round(loanAmount * 0.05 * months); // MOCK ONLY: same demo rate as the mock bank
+        const dueBy = completedAt ? settlementDueBy(completedAt) : null;
+        // Older loans are settled by Azania; a few stay unpaid past 24 h (overdue) for the demo.
+        const settled = !!dueBy && dueBy.getTime() < now && rnd() > 0.08;
+        await prisma.advanceLoan.create({
           data: {
             orderId: order.id,
-            fullName: name,
-            phone,
-            nidaEnc: encrypt(nida),
-            nidaLast4: nida.replace(/\D/g, '').slice(-4),
-            employer,
-            checkNumber: String(100000 + ci * 311),
-            jobTitle: title,
-            netSalaryEnc: encrypt(String(salary)),
+            brandKey,
+            idempotencyKey: `seed-${order.number}`,
             accountEnc: encrypt(account),
             accountLast4: account.slice(-4),
-            termMonths: months,
-            monthly,
-            total,
-            ratioPercent: Math.round((monthly / salary) * 100),
-            status: advStatus,
-            channel,
-            bankReference: advStatus === 'submitted' ? '' : `AZB-${seq}`,
-            decidedAt: advStatus === 'submitted' ? null : new Date(createdAt.getTime() + 5 * 3_600_000),
-            decidedBy: advStatus === 'submitted' ? null : 'Azania Bank (mock)',
-            createdAt,
-            schedule: { create: buildSchedule(total, months, createdAt).map((s) => ({ n: s.n, dueDate: s.dueDate, amount: s.amount, paidAt: s.dueDate.getTime() < now && advStatus === 'repaying' ? s.dueDate : null })) },
-          },
-        });
-        const cno = `AZB-SA-${counters.contract++}`;
-        await prisma.contract.create({
-          data: {
-            number: cno,
-            applicationId: app.id,
-            pdfKey: '', // generated on first download
-            sha256: sha256(`${cno}|${name}|${total}|${months}`),
-            signedAt: createdAt,
+            amount: loanAmount,
+            cashAmount: total - loanAmount,
+            tenorMonths: months,
+            status: loanStatus,
+            loanId: booked ? `AZLN-${seq}` : null,
+            cbsReference: booked ? `CBS${seq}` : null,
+            loanInterest: booked ? interest : null,
+            outstandingAmount: booked ? loanAmount + interest : null,
+            failureReason: loanStatus === 'FAILED' ? 'Declined by Azania Bank (demo)' : '',
             signerName: name,
-            consents: [
-              { text: 'I have read and accept the terms of this agreement.', acceptedAt: createdAt.toISOString() },
-              { text: 'I authorise my employer and Azania Bank to deduct the monthly instalment from my salary.', acceptedAt: createdAt.toISOString() },
-            ],
+            requestedAt: createdAt,
+            completedAt,
+            reversalDueAt: loanStatus === 'REVERSAL_DUE' ? new Date(createdAt.getTime() + 20 * 3_600_000) : null,
+            reversalNote: loanStatus === 'REVERSAL_DUE' ? 'Cancelled before dispatch: Azania loan reversal due (netted from the next settlement or refunded to Azania).' : '',
+            createdAt,
+            settlements: completedAt && dueBy
+              ? {
+                  create: [
+                    { kind: 'LOAN', amount: loanAmount, dueBy, batchDate: settlementBatchDate(completedAt), status: settled ? 'SETTLED' : 'AWAITING', settledAt: settled ? new Date(dueBy.getTime() - 2 * 3_600_000) : null, bankTransferRef: settled ? `AZ-TRF-${settlementBatchDate(completedAt)}` : '', createdAt: completedAt },
+                    ...(loanStatus === 'REVERSAL_DUE' ? [{ kind: 'REVERSAL', amount: -loanAmount, dueBy: settlementDueBy(new Date(createdAt.getTime() + 20 * 3_600_000)), batchDate: settlementBatchDate(new Date(createdAt.getTime() + 20 * 3_600_000)), status: 'AWAITING' }] : []),
+                  ],
+                }
+              : undefined,
           },
         });
       }
@@ -716,14 +724,24 @@ async function seedTasks() {
     for (const spec of routeEvent(e).open) rows.push({ spec, at, assigneeId });
   };
 
-  const orders = await prisma.order.findMany({ where: { status: { in: ['approved', 'packed', 'bank_review', 'rejected', 'cancelled'] } }, include: { advance: true }, orderBy: { createdAt: 'asc' } });
+  const orders = await prisma.order.findMany({ where: { status: { in: ['approved', 'packed', 'bank_review', 'rejected', 'cancelled'] } }, include: { advanceLoan: true }, orderBy: { createdAt: 'asc' } });
   for (const o of orders) {
     const at = new Date(o.createdAt.getTime() + H);
-    if (o.status === 'approved') add({ type: 'order.paid', brand: o.brandKey, number: o.number, method: o.paymentMethod as 'card' }, at);
+    const l = o.advanceLoan;
+    if (o.status === 'approved' && l) add({ type: 'loan.completed', brand: o.brandKey, number: o.number, cash: l.cashAmount }, at);
+    else if (o.status === 'approved') add({ type: 'order.paid', brand: o.brandKey, number: o.number, method: o.paymentMethod as 'card' }, at);
     else if (o.status === 'packed') add({ type: 'order.status', brand: o.brandKey, number: o.number, from: 'approved', to: 'packed' }, at);
-    else if (o.status === 'bank_review' && o.advance) add({ type: 'advance.submitted', brand: o.brandKey, number: o.number, applicationId: o.advance.id }, o.createdAt);
-    else if (o.status === 'rejected' && o.advance) add({ type: 'advance.decided', brand: o.brandKey, number: o.number, applicationId: o.advance.id, decision: 'rejected' }, new Date(now - 5 * H));
-    else if (o.status === 'cancelled') add({ type: 'order.status', brand: o.brandKey, number: o.number, from: 'approved', to: 'cancelled' }, new Date(now - 20 * H));
+    else if (o.status === 'bank_review' && l) add({ type: 'loan.unknown', brand: o.brandKey, number: o.number, account: `•••• ${l.accountLast4}` }, o.createdAt);
+    else if (o.status === 'cancelled') {
+      add({ type: 'order.status', brand: o.brandKey, number: o.number, from: 'approved', to: 'cancelled' }, new Date(now - 20 * H));
+      if (l?.status === 'REVERSAL_DUE') add({ type: 'loan.reversal', brand: o.brandKey, number: o.number, account: `•••• ${l.accountLast4}`, amount: l.amount }, new Date(now - 20 * H));
+    }
+  }
+  // Settlements Azania has not paid within 24 hours.
+  const late = await prisma.loanSettlement.findMany({ where: { kind: 'LOAN', status: 'AWAITING', dueBy: { lt: new Date(now) } }, include: { loan: { include: { order: { select: { number: true } } } } } });
+  for (const r of late) {
+    await prisma.loanSettlement.update({ where: { id: r.id }, data: { status: 'OVERDUE' } });
+    add({ type: 'settlement.overdue', brand: r.loan.brandKey, number: r.loan.order.number, loanId: r.loan.loanId ?? '', amount: r.amount }, r.dueBy);
   }
 
   // Tickets: one new ticket past the 2-hour reply SLA, one open ticket untouched for 30 hours (escalated).

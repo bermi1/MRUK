@@ -29,7 +29,7 @@ async function shoot(page: Page, name: string) {
 }
 
 const ROLES = [
-  { who: 'finance', email: 'finance@mruk.co.tz', role: 'Finance', sees: ['dash-finance-revenue', 'dash-finance-advance', 'dash-finance-collect'], money: true, task: 'Pay Later application' },
+  { who: 'finance', email: 'finance@mruk.co.tz', role: 'Finance', sees: ['dash-finance-revenue', 'dash-finance-collect'], money: true, task: /Pay Later|Azania|payment|Payment/ },
   { who: 'warehouse', email: 'daudi@mruk.co.tz', role: 'Storekeeper', sees: ['dash-warehouse', 'dash-warehouse-queue', 'dash-warehouse-stock'], money: false, task: /Reorder|Pack order/ },
   { who: 'support', email: 'zawadi@mruk.co.tz', role: 'Client support', sees: ['dash-support', 'dash-support-orders', 'dash-support-issues'], money: false, task: 'TK-' },
   { who: 'catalogue', email: 'halima@skywood.co.tz', role: 'Store control', sees: ['dash-catalogue', 'dash-catalogue-recent'], money: false, task: 'Low stock on the store' },

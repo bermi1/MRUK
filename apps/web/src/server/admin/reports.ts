@@ -8,7 +8,9 @@ export interface ReportData {
   revenue: number;
   orders: number;
   aov: number;
+  /** Pay Later: Azania loan part of confirmed orders (AdvanceLoan), share of revenue in %. */
   saShare: number;
+  payLater: { loans: number; loanAmount: number; cashAmount: number; byTenor: { months: number; loans: number; amount: number }[] };
   prev: { revenue: number; orders: number; aov: number; saShare: number };
   byBrand: { key: string; revenue: number }[];
   byCategory: { name: string; revenue: number }[];
@@ -16,12 +18,30 @@ export interface ReportData {
   top: { name: string; brand: string; units: number; revenue: number }[];
 }
 
+/** Loans Azania completed on confirmed orders in the period, by tenor (1, 2 or 3 months). */
+async function loans(f: AdminFilters, from: Date, to: Date) {
+  const rows = await prisma.advanceLoan.groupBy({
+    by: ['tenorMonths'],
+    where: { status: 'COMPLETED', order: { ...orderWhere(f), status: { in: REVENUE_STATUSES }, createdAt: { gte: from, lt: to } } },
+    _sum: { amount: true, cashAmount: true },
+    _count: { _all: true },
+  });
+  return {
+    loans: rows.reduce((a, r) => a + r._count._all, 0),
+    loanAmount: rows.reduce((a, r) => a + (r._sum.amount ?? 0), 0),
+    cashAmount: rows.reduce((a, r) => a + (r._sum.cashAmount ?? 0), 0),
+    byTenor: rows.map((r) => ({ months: r.tenorMonths, loans: r._count._all, amount: r._sum.amount ?? 0 })).sort((a, b) => a.months - b.months),
+  };
+}
+
 async function totals(f: AdminFilters, from: Date, to: Date) {
-  const rows = await prisma.order.groupBy({ by: ['paymentMethod'], where: { ...orderWhere(f), status: { in: REVENUE_STATUSES }, createdAt: { gte: from, lt: to } }, _sum: { total: true }, _count: { _all: true } });
-  const revenue = rows.reduce((a, r) => a + (r._sum.total ?? 0), 0);
-  const orders = rows.reduce((a, r) => a + r._count._all, 0);
-  const sa = rows.find((r) => r.paymentMethod === 'salary_advance')?._sum.total ?? 0;
-  return { revenue, orders, aov: orders ? Math.round(revenue / orders) : 0, saShare: revenue ? Math.round((sa / revenue) * 100) : 0 };
+  const [rows, pl] = await Promise.all([
+    prisma.order.aggregate({ where: { ...orderWhere(f), status: { in: REVENUE_STATUSES }, createdAt: { gte: from, lt: to } }, _sum: { total: true }, _count: { _all: true } }),
+    loans(f, from, to),
+  ]);
+  const revenue = rows._sum.total ?? 0;
+  const orders = rows._count._all;
+  return { revenue, orders, aov: orders ? Math.round(revenue / orders) : 0, saShare: revenue ? Math.round((pl.loanAmount / revenue) * 100) : 0, payLater: pl };
 }
 
 /** Confirmed sales (approved → delivered) in [from, to), scoped to the staff member's brands and header filters. */
@@ -50,7 +70,7 @@ export async function reportData(f: AdminFilters, from: Date, to: Date): Promise
     from,
     to,
     ...cur,
-    prev,
+    prev: { revenue: prev.revenue, orders: prev.orders, aov: prev.aov, saShare: prev.saShare },
     byBrand: brands.map((b) => ({ key: b.brandKey, revenue: b._sum.total ?? 0 })).sort((a, b) => b.revenue - a.revenue),
     byCategory: [...cats].map(([name, revenue]) => ({ name, revenue })).sort((a, b) => b.revenue - a.revenue),
     byRegion: regions.map((r) => ({ name: r.region, revenue: r._sum.total ?? 0, orders: r._count._all })),

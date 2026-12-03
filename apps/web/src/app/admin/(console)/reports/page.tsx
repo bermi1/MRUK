@@ -4,6 +4,7 @@ import { PrintButton } from '@/components/admin/PrintButton';
 import { Forbidden, Kpi, Meter } from '@/components/admin/ui';
 import { adminFilters, BRAND_NAME, isoDayEAT, parseDayEAT, startOfDayEAT, startOfMonthEAT } from '@/server/admin/context';
 import { reportData } from '@/server/admin/reports';
+import { payLaterScope } from '@/server/admin/paylater-view';
 import { requireStaff } from '@/server/auth';
 
 export const metadata = { title: 'Reports' };
@@ -26,7 +27,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   let to = toIncl ? new Date(toIncl.getTime() + 86_400_000) : tomorrow;
   if (to <= from) to = new Date(from.getTime() + 86_400_000);
   if (to.getTime() - from.getTime() > 400 * 86_400_000) to = new Date(from.getTime() + 400 * 86_400_000);
-  const r = await reportData(f, from, to);
+  const [r, pl] = await Promise.all([reportData(f, from, to), payLaterScope(f.brands)]);
   const fromS = isoDayEAT(from);
   const toS = isoDayEAT(new Date(to.getTime() - 1));
   const presets = [
@@ -74,10 +75,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <Kpi label="Revenue" value={M(r.revenue)} delta={pct(r.revenue, r.prev.revenue)} />
         <Kpi label="Orders" value={r.orders.toLocaleString('en-US')} delta={pct(r.orders, r.prev.orders)} />
         <Kpi label="Average order" value={fmtTZS(r.aov)} delta={pct(r.aov, r.prev.aov)} />
-        <Kpi label="Salary Advance share" value={`${r.saShare}%`} delta={`${r.saShare - r.prev.saShare >= 0 ? '+' : ''}${r.saShare - r.prev.saShare} pts`} color="#0070A8" />
+        {pl.show || r.payLater.loans ? (
+          <Kpi label="Pay Later (Azania loans)" value={M(r.payLater.loanAmount)} delta={`${r.saShare}% of revenue · ${r.saShare - r.prev.saShare >= 0 ? '+' : ''}${r.saShare - r.prev.saShare} pts`} color="#0070A8" />
+        ) : (
+          <Kpi label="Top region" value={r.byRegion[0]?.name ?? '—'} delta={r.byRegion[0] ? `${r.byRegion[0].orders} orders` : 'No sales yet'} />
+        )}
       </div>
       <p className="ad-muted" style={{ fontSize: 12, margin: '-6px 0 0' }}>
         Confirmed orders only (processing, packed, out for delivery, delivered). Amounts include VAT.
+        {r.payLater.loans > 0 &&
+          ` Pay Later: ${r.payLater.loans} loan${r.payLater.loans === 1 ? '' : 's'} completed by Azania (${r.payLater.byTenor.map((t) => `${t.months} mo: ${t.loans}`).join(', ')}); cash parts ${fmtTZS(r.payLater.cashAmount)}.`}
       </p>
       <div className="ad-grid2">
         <section className="ad-card">

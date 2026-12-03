@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { prisma } from '@bt/db';
-import { fmtDateTime, fmtTZS, ROLE_LABEL, ticketSla, type TaskRole } from '@bt/core';
-import { AdvancePill, BrandChip, OrderPill, Pill, Stat, TICKET_PILL, Widget } from '@/components/admin/ui';
+import { fmtDateTime, fmtTZS, maskAccount, ROLE_LABEL, ticketSla, type TaskRole } from '@bt/core';
+import { BrandChip, OrderPill, Pill, Stat, TICKET_PILL, Widget } from '@/components/admin/ui';
+import { payLaterWork } from '@/server/admin/paylater-view';
 import { ago, LOW_STOCK, monthName, orderWhere, REORDER_STOCK, REVENUE_STATUSES, startOfDayEAT, startOfMonthEAT, type AdminFilters } from '@/server/admin/context';
 import { openTasksByRole } from '@/server/admin/taskview';
 import type { StaffContext } from '@/server/auth';
@@ -79,13 +80,14 @@ export async function PaymentQueueWidget({ f }: { f: AdminFilters }) {
   const [rows, total, podCash] = await Promise.all([
     prisma.order.findMany({ where: { ...ow, status: 'confirmed' }, orderBy: { updatedAt: 'asc' }, take: 8, select: ROW }),
     prisma.order.aggregate({ where: { ...ow, status: 'confirmed' }, _sum: { total: true }, _count: { _all: true } }),
-    prisma.order.aggregate({ where: { ...ow, paymentMethod: 'pay_on_delivery', status: { in: ['approved', 'packed', 'out_for_delivery'] } }, _sum: { total: true }, _count: { _all: true } }),
+    // Cash still to collect at the door: pay on delivery orders and Pay Later cash parts.
+    prisma.payment.aggregate({ where: { status: 'pending', OR: [{ method: 'pay_on_delivery' }, { method: 'cash', order: { paymentMethod: 'salary_advance' } }], order: { ...ow, status: { in: ['approved', 'packed', 'out_for_delivery'] } } }, _sum: { amount: true }, _count: { _all: true } }),
   ]);
   return (
     <Widget title="Payments to approve" sub="Invoice sent by the Order desk · approve when paid, or send back" link={{ href: '/admin/orders?status=confirmed', label: 'Open queue' }} testid="dash-finance-payments">
       <div className="ad-stats s3">
         <Stat label="Waiting" value={total._count._all} sub={fmtTZS(total._sum.total ?? 0)} tone={total._count._all ? 'az' : 'ok'} href="/admin/orders?status=confirmed" testid="fin-waiting" />
-        <Stat label="Cash due on delivery" value={podCash._count._all} sub={fmtTZS(podCash._sum.total ?? 0)} />
+        <Stat label="Cash to collect on delivery" value={podCash._count._all} sub={fmtTZS(podCash._sum.amount ?? 0)} />
       </div>
       <ul className="ad-rows">
         {rows.map((o) => (
@@ -99,30 +101,37 @@ export async function PaymentQueueWidget({ f }: { f: AdminFilters }) {
 
 // Finance ---------------------------------------------------------------------------------------
 
-export async function FinanceWidgets({ f }: { f: AdminFilters }) {
+export async function FinanceWidgets({ f, payLater }: { f: AdminFilters; payLater: boolean }) {
   const ow = orderWhere(f);
   const now = new Date();
   const today = startOfDayEAT(now);
   const d7 = new Date(today.getTime() - 6 * DAY);
   const d30 = new Date(today.getTime() - 29 * DAY);
   const rev = { ...ow, status: { in: REVENUE_STATUSES } };
-  const week = new Date(now.getTime() + 7 * DAY);
-  const [rToday, r7, r30, waiting, approved, declined, unpaid, overdue, dueWeek, lateInst, cancelled, refunded, queue] = await Promise.all([
+  // Pay Later invoices stay "issued" until the cash part is collected; that cash has its own line.
+  const inv = { ...ow, paymentMethod: { not: 'salary_advance' } };
+  const [rToday, r7, r30, unpaid, overdue, cancelled, refunded, work, attention] = await Promise.all([
     prisma.order.aggregate({ where: { ...rev, createdAt: { gte: today } }, _sum: { total: true }, _count: { _all: true } }),
     prisma.order.aggregate({ where: { ...rev, createdAt: { gte: d7 } }, _sum: { total: true }, _count: { _all: true } }),
     prisma.order.aggregate({ where: { ...rev, createdAt: { gte: d30 } }, _sum: { total: true }, _count: { _all: true } }),
-    prisma.salaryAdvanceApplication.aggregate({ where: { status: 'submitted', order: ow }, _count: { _all: true }, _min: { createdAt: true } }),
-    prisma.salaryAdvanceApplication.count({ where: { status: { in: ['approved', 'disbursed', 'repaying', 'closed'] }, decidedAt: { gte: d30 }, order: ow } }),
-    prisma.salaryAdvanceApplication.count({ where: { status: 'rejected', decidedAt: { gte: d30 }, order: ow } }),
-    prisma.invoice.aggregate({ where: { status: 'issued', order: ow }, _sum: { amount: true }, _count: { _all: true } }),
-    prisma.invoice.aggregate({ where: { status: 'issued', issuedAt: { lt: new Date(now.getTime() - INVOICE_DUE_DAYS * DAY) }, order: ow }, _sum: { amount: true }, _count: { _all: true } }),
-    prisma.instalmentSchedule.aggregate({ where: { paidAt: null, dueDate: { gte: now, lt: week }, application: { status: { in: ['disbursed', 'repaying'] }, order: ow } }, _sum: { amount: true }, _count: { _all: true } }),
-    prisma.instalmentSchedule.count({ where: { paidAt: null, dueDate: { lt: now }, application: { status: { in: ['disbursed', 'repaying'] }, order: ow } } }),
+    prisma.invoice.aggregate({ where: { status: 'issued', order: inv }, _sum: { amount: true }, _count: { _all: true } }),
+    prisma.invoice.aggregate({ where: { status: 'issued', issuedAt: { lt: new Date(now.getTime() - INVOICE_DUE_DAYS * DAY) }, order: inv }, _sum: { amount: true }, _count: { _all: true } }),
     prisma.order.count({ where: { ...ow, status: { in: ['cancelled', 'rejected'] }, updatedAt: { gte: d30 } } }),
     prisma.payment.aggregate({ where: { status: 'refunded', order: ow, createdAt: { gte: d30 } }, _sum: { amount: true }, _count: { _all: true } }),
-    prisma.salaryAdvanceApplication.findMany({ where: { status: 'submitted', order: ow }, orderBy: { createdAt: 'asc' }, take: 6, select: { id: true, total: true, monthly: true, termMonths: true, ratioPercent: true, status: true, createdAt: true, order: { select: { number: true, brandKey: true } } } }),
+    payLater ? payLaterWork(f.brands) : Promise.resolve(null),
+    // Oldest first: bank checks, reversals and settlements Azania has not paid within 24 h.
+    payLater
+      ? prisma.advanceLoan.findMany({
+          where: {
+            brandKey: { in: f.brands },
+            OR: [{ status: { in: ['UNKNOWN', 'REVERSAL_DUE'] } }, { settlements: { some: { kind: 'LOAN', status: { in: ['AWAITING', 'OVERDUE'] }, dueBy: { lt: now } } } }],
+          },
+          orderBy: { requestedAt: 'asc' },
+          take: 6,
+          select: { status: true, amount: true, accountLast4: true, requestedAt: true, brandKey: true, order: { select: { number: true } } },
+        })
+      : Promise.resolve([]),
   ]);
-  const oldest = waiting._min.createdAt;
   return (
     <>
       <Widget title="Revenue" sub="Confirmed orders (paid or approved), all channels · TZS" link={{ href: '/admin/reports', label: 'Reports' }} testid="dash-finance-revenue">
@@ -133,38 +142,41 @@ export async function FinanceWidgets({ f }: { f: AdminFilters }) {
           <Stat label="Refunds and cancellations" value={cancelled} sub={`${fmtTZS(refunded._sum.amount ?? 0)} refunded · 30 days`} tone={cancelled ? 'warn' : undefined} href="/admin/orders?status=closed" />
         </div>
       </Widget>
-      <div className="ad-grid2">
-        <Widget title="Pay Later by Azania Bank" sub="Applications · decisions in the last 30 days" link={{ href: '/admin/advance', label: 'Open queue' }} testid="dash-finance-advance">
-          <div className="ad-stats s3">
-            <Stat label="Awaiting bank" value={waiting._count._all} sub={oldest ? `Oldest ${ago(oldest)}` : 'Queue is clear'} tone={waiting._count._all ? 'az' : 'ok'} href="/admin/advance" />
-            <Stat label="Approved" value={approved} tone="ok" />
-            <Stat label="Declined" value={declined} tone={declined ? 'bad' : undefined} />
-          </div>
-          <ul className="ad-rows">
-            {queue.map((a) => (
-              <li key={a.id}>
-                <Link href={`/admin/advance?id=${a.id}`} className="ad-rowlink">
-                  <span>
-                    <b className="num">{a.order.number}</b> <BrandChip brand={a.order.brandKey} />
-                    <small>
-                      {a.termMonths} × {fmtTZS(a.monthly)} · {a.ratioPercent}% of salary · {ago(a.createdAt)} ago
-                    </small>
-                  </span>
-                  <span className="r">
-                    <b>{fmtTZS(a.total)}</b>
-                    <AdvancePill status={a.status} />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Widget>
-        <Widget title="Money to collect" sub={`Unpaid invoices (overdue after ${INVOICE_DUE_DAYS} days) and salary deductions`} link={{ href: '/admin/invoices?status=issued', label: 'Invoices' }} testid="dash-finance-collect">
+      <div className={work ? 'ad-grid2' : undefined}>
+        {work && (
+          <Widget title="Pay Later by Azania Bank" sub="Azania settles each completed loan within 24 hours" link={{ href: '/admin/settlements', label: 'Azania settlements' }} testid="dash-finance-paylater">
+            <div className="ad-stats">
+              <Stat label="Needs bank check" value={work.unknown} sub="Confirm with Azania, then resolve" tone={work.unknown ? 'bad' : 'ok'} href="/admin/settlements" testid="fin-bank-check" />
+              <Stat label="Settlement overdue" value={work.overdue.n} sub={fmtTZS(work.overdue.amount)} tone={work.overdue.n ? 'bad' : 'ok'} href="/admin/settlements" testid="fin-overdue" />
+              <Stat label="Due from Azania (24 h)" value={work.awaiting.n} sub={fmtTZS(work.awaiting.amount)} tone="az" href="/admin/settlements" />
+              <Stat label="Reversals due" value={work.reversals.n} sub={fmtTZS(work.reversals.amount)} tone={work.reversals.n ? 'warn' : 'ok'} href="/admin/settlements" />
+            </div>
+            <ul className="ad-rows">
+              {attention.map((l) => (
+                <li key={l.order.number}>
+                  <Link href={`/admin/orders?o=${l.order.number}`} className="ad-rowlink">
+                    <span>
+                      <b className="num">{l.order.number}</b> <BrandChip brand={l.brandKey} />
+                      <small>
+                        {maskAccount(l.accountLast4)} · {ago(l.requestedAt)} ago
+                      </small>
+                    </span>
+                    <span className="r">
+                      <b>{fmtTZS(l.amount)}</b>
+                      <Pill cls={l.status === 'UNKNOWN' ? 'pill-amber' : 'pill-red'}>{l.status === 'UNKNOWN' ? 'Needs bank check' : l.status === 'REVERSAL_DUE' ? 'Reversal due' : 'Settlement overdue'}</Pill>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+              {!attention.length && <li className="ad-empty">Nothing to chase with Azania</li>}
+            </ul>
+          </Widget>
+        )}
+        <Widget title="Money to collect" sub={`Unpaid invoices (overdue after ${INVOICE_DUE_DAYS} days)${work ? ' and Pay Later cash parts' : ''}`} link={{ href: '/admin/invoices?status=issued', label: 'Invoices' }} testid="dash-finance-collect">
           <div className="ad-stats">
             <Stat label="Unpaid invoices" value={unpaid._count._all} sub={fmtTZS(unpaid._sum.amount ?? 0)} href="/admin/invoices?status=issued" />
             <Stat label="Overdue invoices" value={overdue._count._all} sub={fmtTZS(overdue._sum.amount ?? 0)} tone={overdue._count._all ? 'bad' : 'ok'} href="/admin/invoices?status=issued" />
-            <Stat label="Instalments due this week" value={dueWeek._count._all} sub={fmtTZS(dueWeek._sum.amount ?? 0)} tone="az" href="/admin/advance" />
-            <Stat label="Instalments past due" value={lateInst} sub="Not yet recorded as paid" tone={lateInst ? 'bad' : 'ok'} href="/admin/advance" />
+            {work && <Stat label="Cash parts to collect" value={work.cash.n} sub={`${fmtTZS(work.cash.amount)} at delivery or pickup`} tone="az" href="/admin/orders?status=approved" />}
           </div>
         </Widget>
       </div>
@@ -174,7 +186,7 @@ export async function FinanceWidgets({ f }: { f: AdminFilters }) {
 
 // Warehouse -------------------------------------------------------------------------------------
 
-export async function WarehouseWidgets({ f }: { f: AdminFilters }) {
+export async function WarehouseWidgets({ f, payLater }: { f: AdminFilters; payLater: boolean }) {
   const ow = orderWhere(f);
   const now = new Date();
   const today = startOfDayEAT(now);
@@ -182,7 +194,7 @@ export async function WarehouseWidgets({ f }: { f: AdminFilters }) {
     prisma.order.groupBy({ by: ['status'], where: { ...ow, status: { in: ['approved', 'packed', 'out_for_delivery'] } }, _count: { _all: true } }),
     prisma.orderEvent.count({ where: { status: 'delivered', at: { gte: today }, order: ow } }),
     prisma.order.findMany({ where: { ...ow, status: 'placed', reservedUntil: { gt: now } }, orderBy: { reservedUntil: 'asc' }, take: 5, select: { number: true, brandKey: true, reservedUntil: true, items: { select: { qty: true } } } }),
-    prisma.order.findMany({ where: { ...ow, status: { in: ['approved', 'packed'] } }, orderBy: { updatedAt: 'asc' }, take: 8, select: { number: true, brandKey: true, status: true, region: true, branch: true, updatedAt: true, items: { select: { qty: true, model: true } } } }),
+    prisma.order.findMany({ where: { ...ow, status: { in: ['approved', 'packed'] } }, orderBy: { updatedAt: 'asc' }, take: 8, select: { number: true, brandKey: true, status: true, region: true, branch: true, updatedAt: true, items: { select: { qty: true, model: true } }, payments: { where: { status: 'pending', method: { in: ['cash', 'pay_on_delivery'] } }, select: { id: true } } } }),
     prisma.product.findMany({ where: { brandKey: { in: f.brands }, price: { gt: 0 }, stock: { lte: LOW_STOCK } }, orderBy: [{ stock: 'asc' }, { model: 'asc' }], take: 10, select: { id: true, brandKey: true, model: true, name: true, stock: true } }),
     prisma.order.groupBy({ by: ['branch', 'status'], where: { ...ow, status: { in: ['approved', 'packed', 'out_for_delivery'] } }, _count: { _all: true } }),
   ]);
@@ -200,7 +212,7 @@ export async function WarehouseWidgets({ f }: { f: AdminFilters }) {
         </div>
       </Widget>
       <div className="ad-grid2">
-        <Widget title="Pick and pack" sub="Oldest first · no prices shown" testid="dash-warehouse-queue">
+        <Widget title="Pick and pack" sub={`Oldest first · no prices shown${payLater ? ' · Pay Later orders arrive here only once Azania completed the loan' : ''}`} testid="dash-warehouse-queue">
           <ul className="ad-rows">
             {toPack.map((o) => (
               <li key={o.number}>
@@ -209,6 +221,7 @@ export async function WarehouseWidgets({ f }: { f: AdminFilters }) {
                     <b className="num">{o.number}</b> <BrandChip brand={o.brandKey} />
                     <small>
                       {o.items.reduce((a, i) => a + i.qty, 0)} item(s): {o.items.map((i) => i.model).join(', ')} · {o.branch}
+                      {o.payments.length > 0 ? ' · collect cash at handover' : ''}
                     </small>
                   </span>
                   <span className="r">
@@ -291,9 +304,10 @@ export async function WarehouseWidgets({ f }: { f: AdminFilters }) {
 
 // Support ---------------------------------------------------------------------------------------
 
+const PL_SUPPORT_HINT = ". Pay Later: repayments and interest are Azania Bank's; never ask for a PIN, SMS code or the full account number";
 const TICKET_LABEL: Record<string, string> = { new: 'New', open: 'Open', waiting: 'Waiting on customer', resolved: 'Resolved' };
 
-export async function SupportWidgets({ ctx, f }: { ctx: StaffContext; f: AdminFilters }) {
+export async function SupportWidgets({ ctx, f, payLater }: { ctx: StaffContext; f: AdminFilters; payLater: boolean }) {
   const ow = orderWhere(f);
   const now = new Date();
   const today = startOfDayEAT(now);
@@ -303,7 +317,12 @@ export async function SupportWidgets({ ctx, f }: { ctx: StaffContext; f: AdminFi
     prisma.ticket.count({ where: { ...tw, status: { not: 'resolved' }, assignee: ctx.name } }),
     prisma.order.findMany({ where: { ...ow, createdAt: { gte: today } }, orderBy: { createdAt: 'desc' }, take: 6, select: { number: true, brandKey: true, status: true, channel: true, createdAt: true } }),
     prisma.order.count({ where: { ...ow, createdAt: { gte: today } } }),
-    prisma.order.findMany({ where: { ...ow, status: { in: ['cancelled', 'rejected'] }, updatedAt: { gte: new Date(now.getTime() - 7 * DAY) } }, orderBy: { updatedAt: 'desc' }, take: 5, select: { number: true, brandKey: true, status: true, updatedAt: true } }),
+    prisma.order.findMany({
+      where: { ...ow, OR: [{ status: { in: ['cancelled', 'rejected'] }, updatedAt: { gte: new Date(now.getTime() - 7 * DAY) } }, { advanceLoan: { is: { status: 'UNKNOWN' } } }] },
+      orderBy: { updatedAt: 'desc' },
+      take: 6,
+      select: { number: true, brandKey: true, status: true, updatedAt: true, advanceLoan: { select: { status: true } } },
+    }),
   ]);
   const hours = (t: (typeof open)[number]) => (now.getTime() - (t.status === 'new' ? t.createdAt : t.updatedAt).getTime()) / HOUR;
   const withSla = open.map((t) => ({ ...t, h: hours(t), sla: ticketSla(t.status, hours(t)) })).sort((a, b) => Number(b.sla === 'breach') - Number(a.sla === 'breach') || b.h - a.h);
@@ -368,14 +387,25 @@ export async function SupportWidgets({ ctx, f }: { ctx: StaffContext; f: AdminFi
             {!todays.length && <li className="ad-empty">No orders yet today</li>}
           </ul>
         </Widget>
-        <Widget title="Orders with issues" sub="Cancelled or declined in the last 7 days, and orders customers are asking about" testid="dash-support-issues">
+        <Widget title="Orders with issues" sub={`Cancelled or not completed in the last 7 days, and orders customers ask about${payLater ? PL_SUPPORT_HINT : ''}`} testid="dash-support-issues">
           <ul className="ad-rows">
             {problem.map((o) => (
               <li key={o.number}>
                 <Link href={`/admin/orders?o=${o.number}`} className="ad-rowlink">
                   <span>
                     <b className="num">{o.number}</b> <BrandChip brand={o.brandKey} />
-                    <small>{o.status === 'rejected' ? 'Pay Later declined' : 'Cancelled'} · {ago(o.updatedAt)} ago</small>
+                    <small>
+                      {o.advanceLoan?.status === 'UNKNOWN'
+                        ? 'Bank check: tell the customer we are confirming with Azania; never ask them to try again'
+                        : o.status === 'rejected'
+                          ? o.advanceLoan
+                            ? 'Azania did not make the loan: offer another way to pay'
+                            : 'Rejected'
+                          : o.advanceLoan?.status === 'REVERSAL_DUE' || o.advanceLoan?.status === 'REVERSED'
+                            ? 'Cancelled: nothing more to pay us; Azania reverses the loan'
+                            : 'Cancelled'}{' '}
+                      · {ago(o.updatedAt)} ago
+                    </small>
                   </span>
                   <OrderPill status={o.status} />
                 </Link>

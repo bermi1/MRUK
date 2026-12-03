@@ -99,7 +99,7 @@ Logs: `[azania-advance] {"op","account":"•••• 1234","outcome","ms"}` onl
 - **Before dispatch** (placed, confirmed, bank_review, approved, packed): staff cancel the order on Orders. The cash part is not collected (pending cash payment closed), stock returns, the loan becomes `REVERSAL_DUE`, a `REVERSAL` ledger row (negative amount) is added to the current batch and a Finance task `loan.reversal` opens. Finance nets it from the next Azania settlement or refunds Azania, then marks the reversal row **Reversed** → loan `REVERSED`.
 - **Loan outcome unknown**: cancel is refused until the bank check is resolved.
 - **Out for delivery**: no cancel; handle as a return after delivery.
-- **After delivery**: standard returns. When the item is back, Finance clicks **Record return** on the settlements page → same reversal as above; refund the cash part if it was collected.
+- **After delivery**: standard returns. When the item is back, Finance opens the order (Orders) and uses **Item returned › Record return** → same reversal as above; refund the cash part if it was collected.
 - **Interest on reversal**: question for Azania.
 
 ## Mock (development, tests, demo)
