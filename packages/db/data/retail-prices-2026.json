@@ -1,0 +1,376 @@
+{
+ "version": "retail-2026-02",
+ "rows": [
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk59",
+   "model": "UK59",
+   "retailPrice": 600000,
+   "specs": "Double door, 118 L capacity, top freezer with 30 L, silver, exterior handles."
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-50",
+   "model": "UK 50",
+   "retailPrice": 480000,
+   "specs": "Single door, 100 L capacity, silver, external handle, lock & key, storage basket."
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-145",
+   "model": "UK-145",
+   "retailPrice": 850000,
+   "specs": "Single door, 290 L capacity, silver, external handle, lock & key, storage basket, sliding glass partition."
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-t09",
+   "model": "UK T09",
+   "retailPrice": 220000,
+   "specs": "2.1 speaker, AUX/USB/SD ports, FM radio, Bluetooth, LED lights, remote control."
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-5055g3e1",
+   "model": "UK-5055G3E1",
+   "retailPrice": 460000,
+   "specs": "Four plate cooking range; 50 × 55 cm dimensions; 50 L oven capacity; 3 gas plates & 1 electric hotplate; steel pan supports; automatic electric ignition; gas oven; 60 min timer; rotisserie function; black & silver options."
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-6134-ge",
+   "model": "UK 6134 GE",
+   "retailPrice": 280000,
+   "specs": "Four plate cooktop, 3 gas plates & 1 electric induction plate, polished tempered glass top, heavy cast iron pan supports, optional table-top and inbuilt installation types, automatic electric ignition."
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-2500q",
+   "model": "UK 2500Q",
+   "retailPrice": 560000,
+   "specs": "Gasoline generator, 2.0 kVA max power output, automatic/key starter option, 12 V & 8.3 A DC power output, 220 V & 8 A AC power output, 15 L fuel tank capacity, 12 hours max continuous operation time."
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-t05",
+   "model": "UK-T05",
+   "retailPrice": 160000,
+   "specs": "2.1 speaker, AUX/USB/SD ports, FM radio, Bluetooth, remote control, AC/DC power inputs."
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-t11",
+   "model": "UK-T11",
+   "retailPrice": 290000,
+   "specs": "5.1 speaker, 4 tower speakers, AUX/USB/SD ports, FM radio, Bluetooth, remote control."
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-s17",
+   "model": "UK-S17",
+   "retailPrice": 260000,
+   "specs": "3.1 speaker, twin tower speakers, AUX/USB/SD ports, FM radio, Bluetooth, LED lights, remote control."
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-ge1",
+   "model": "UK GE1",
+   "retailPrice": 250000,
+   "specs": "Four plate cooktop, 3 gas plates & 1 electric hotplate, polished tempered glass top, heavy cast iron pan supports, optional table-top and inbuilt installation types, automatic electric ignition."
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-se1",
+   "model": "UK SE1",
+   "retailPrice": 230000,
+   "specs": "Four plate cooktop, 3 gas plates & 1 electric hotplate, polished stainless steel top, heavy cast iron pan supports, optional table-top and inbuilt installation types, automatic electric ignition."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-q9",
+   "model": "Q9",
+   "retailPrice": 390000,
+   "specs": "Dual 15 inch speakers, mic input, Bluetooth/FM/SD/USD ports, party LED lights, free microphone."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-q10",
+   "model": "Q10",
+   "retailPrice": 320000,
+   "specs": "15 inch speaker, mic input, Bluetooth/FM/SD/USD ports, party pole stand mount support, free microphone."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-b-09",
+   "model": "B 09",
+   "retailPrice": 300000,
+   "specs": "600 W power, wireless, Bluetooth, silver, remote control, wall mount support, optical cable port, HDMI/AUX/USB ports. FM radio, black glass finish, LED lighting, dual top speakers."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sb-12",
+   "model": "SB 12",
+   "retailPrice": 280000,
+   "specs": "350 W power, Bluetooth, black & silver color options, remote control, wall mount support, optical cable port, HDMI/AUX/USB ports."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-s-06",
+   "model": "S 06",
+   "retailPrice": 320000,
+   "specs": "3.1 speaker, AUX/USB/SD ports, FM radio, Bluetooth, LED lights, AC/DC power options, heavy bass."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-boombox-3",
+   "model": "BOOMBOX 3",
+   "retailPrice": 320000,
+   "specs": "Portable rechargeable speaker, 120 W power, IPX6 water resistance, 15000mAh battery, 8-10 hrs playback time, rechargeable wireless karaoke microphone, USB/FM radio/SD card/AUX/mic input support, bass boost feature, LED lighting, ink black/ivory white/klein blue/red color options."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-32-0bi",
+   "model": "SKY-32-0BI",
+   "retailPrice": 1630000,
+   "specs": "French type, 320 L capacity, bottom freezer with 150 L, total no frost, black inox, multi settings control, touch control panel, recessed handles."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-50-5bi",
+   "model": "SKY-50-5BI",
+   "retailPrice": 2600000,
+   "specs": "Multi-door, 505 L capacity, bottom freezer with 207 L, total no frost, black inox, multi settings control, touch control panel, recessed handles."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-24-6bi",
+   "model": "SKY-24-6BI",
+   "retailPrice": 1200000,
+   "specs": "Double door, combi type, 246 L capacity, bottom freezer with 95 L, total no frost, black inox, 2.5 L water dispenser, recessed handles."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-17-3bg",
+   "model": "SKY-17-3BG",
+   "retailPrice": 690000,
+   "specs": "Single door, 173 L capacity, top freezer compartment with 27 L, black glass, recessed handle."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-13-8",
+   "model": "SKY-13-8",
+   "retailPrice": 660000,
+   "specs": "Double door, 158 L capacity, top freezer with 50 L, white & silver color options, recessed handles."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-25-0cf",
+   "model": "SKY-25-0CF",
+   "retailPrice": 810000,
+   "specs": "Single door, 250 L capacity, silver, external handle, lock & key, storage basket."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-em19a01",
+   "model": "SKY-EM19A01",
+   "retailPrice": 910000,
+   "specs": "Built-in model; 70 L oven capacity; 11 heating functions including airfry & defrost; 60 × 60 dimension (cm); oven lighting; 12 hour timer; convectional fan cooking mode; removable inner glass; LED display function; digital touch control panel; free accessories (enamel tray, grill rack, air fry basket and rotisserie)."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-skm-e9a",
+   "model": "SKM-E9A",
+   "retailPrice": 310000,
+   "specs": "Table-top model; 30 L capacity; grill function; black colour; digital controls; inbuilt preset cook models; timer with up to 100 min; 315 mm turntable glass tray; 5 variable power level settings; 950 W microwave power output; external handle."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-r10",
+   "model": "R10",
+   "retailPrice": 350000,
+   "specs": "60 cm wide; flat top series; front black glass with touch panel; 3-speed hand sensor switch; stainless steel finish; LED light; powerful dual-type AC motor; 3 pcs baffle filter + oil collector; outlet vent option; aluminium suction pipe (1.5m); minimum noise level."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-multi-purpose-blender-p5a",
+   "model": "MULTI-PURPOSE BLENDER P5A",
+   "retailPrice": 170000,
+   "specs": "1600 W powerful motor; heavy duty commercial blender; food processor; chopping, kneading, emulsifying, fine slicing and shredding; 8-in-1 function (With chopper, grinder, slicer and accessories); 2L Polycarbonate Jar & 1L processing bowl & grinder Jar; vortex technology with 8 SUS blades for fast & efficient operation; safety lock system; variable speed settings; overheat protection to prevent burnout."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk-20s03",
+   "model": "Sk-20S03",
+   "retailPrice": 60000,
+   "specs": "2.2 L capacity; auto shut off; dark stainless steel body; dry-boil safety protection; double layer for heat preservation; illuminated on/off switch; auto-shut off; 2200 W power for rapid boil."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-tf4201trl",
+   "model": "TF4201TRL",
+   "retailPrice": 210000,
+   "specs": "Tower fan, 42 inch fan, variable speed & wind mode, 12 hour timer, 120° oscillation, LED display, remote control, black titanium color."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-ctf4203-black",
+   "model": "CTF4203 Black",
+   "retailPrice": 290000,
+   "specs": "Cooling tower fan, 42 inch fan, 3.5 L tank for ice box cooling, variable speed & wind mode, 12 hour timer, 120° oscillation, LED display, remote control, dark titanium/white color options."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-af4204",
+   "model": "AF4204",
+   "retailPrice": 410000,
+   "specs": "Air purifier & bladeless fan, 42 inch fan with 48 W DC motor, dust particle sensor (PM2.5)ambient air indicator, 2 in 1 carbon HEPA13 filter, variable speed & wind mode, 12 hour timer, 120° oscillation, LED display, remote control, white color."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-ac2401",
+   "model": "AC2401",
+   "retailPrice": 200000,
+   "specs": "Air cooler, 24 inch fan, 6 L tank for ice box cooling, variable speed & wind mode, 12 hour timer, 120° oscillation, LED display, remote control, white color."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-12-5",
+   "model": "SKY-12-5",
+   "retailPrice": 620000,
+   "specs": "Double door, 125 L capacity, top freezer with 35 L, white & silver color options, recessed handles."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-14-2",
+   "model": "SKY-14-2",
+   "retailPrice": 730000,
+   "specs": "Double door, combi type, 160 L capacity, bottom freezer with 68 L, silver, recessed handles."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-177-biwd",
+   "model": "SKY-177-BIWD",
+   "retailPrice": 680000,
+   "specs": "Single door, 177 L capacity, top freezer compartment with 27 L, 2 L water dispenser, shining inox, recessed handle."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-24-6wd",
+   "model": "SKY-24-6WD",
+   "retailPrice": 1040000,
+   "specs": "Double door, combi type, 246 L capacity, bottom freezer with 95 L, black inox, 2.5 L water dispenser, recessed handles."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-10-0cf",
+   "model": "SKY-10-0CF",
+   "retailPrice": 480000,
+   "specs": "Single door, 100 L capacity, silver, external handle, lock & key, storage basket."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-15-0cf",
+   "model": "SKY-15-0CF",
+   "retailPrice": 590000,
+   "specs": "Single door, 150 L capacity, silver, external handle, lock & key, storage basket."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-20-0cf",
+   "model": "SKY-20-0CF",
+   "retailPrice": 680000,
+   "specs": "Single door, 200 L capacity, silver, external handle, lock & key, storage basket."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-ed25a01",
+   "model": "ED25A01",
+   "retailPrice": 980000,
+   "specs": "Built-in model; 70 L oven capacity; 11 heating functions including airfry & defrost; 60 × 60 dimension (cm); oven lighting; 12 hour timer; convectional fan cooking mode; removable inner glass; digital dual control knobs with LED function; free accessories (enamel tray, grill rack, air fry basket and rotisserie)."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-em04a05",
+   "model": "EM04A05",
+   "retailPrice": 1010000,
+   "specs": "Built-in model; 70 L oven capacity; 11 heating functions including airfry & defrost; 60 × 60 dimension (cm); oven lighting; 12 hour timer; convectional fan cooking mode; removable inner glass; LED display function; digital touch control panel; pre-set cook modes; free accessories (enamel tray, grill rack, air fry basket and rotisserie)."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-em10a02",
+   "model": "EM10A02",
+   "retailPrice": 810000,
+   "specs": "Built-in model; 70 L oven capacity; 11 heating functions including airfry & defrost; 60 × 60 dimension (cm); oven lighting; 12 hour timer; convectional fan cooking mode; removable inner glass; triple manual control knobs (cook mode, thermostat, timer knobs); free accessories (enamel tray, grill rack, air fry basket and rotisserie)."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-em10a04",
+   "model": "EM10A04",
+   "retailPrice": 850000,
+   "specs": "Built-in model; 70 L oven capacity; 11 heating functions including airfry & defrost; 60 × 60 dimension (cm); oven lighting; 12 hour timer; convectional fan cooking mode; removable inner glass; LED display function; digital touch control panel with dual control knobs; free accessories (enamel tray, grill rack, air fry basket and rotisserie)."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-nk-b148",
+   "model": "NK-B148",
+   "retailPrice": 80000,
+   "specs": "2 in 1 blender with 1.25 L glass jug, glass grinder; multi-blending speeds with pulse mode; 500 W power rating, stainless steel on black color."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-nk-b141",
+   "model": "NK-B141",
+   "retailPrice": 100000,
+   "specs": "3 in 1 blender with 2 L jar, chopper bowl and grinder jar; multi-blending modes with pulse mode; 700 W power rating; matte black color."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-nk-j268",
+   "model": "NK-J268",
+   "retailPrice": 200000,
+   "specs": "All purpose 4 in 1 type with 1 L juice jar, 1.5 L residue jar, 1 L glass jar, glass grinder jar, glass chopper; 700 W power rating; smooth stainless steel handle & body; 65 mm juicer feed diameter."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk-8823",
+   "model": "SK-8823",
+   "retailPrice": 50000,
+   "specs": "1.8 L capacity; auto shut off; dark stainless steel body; dry-boil safety protection; double layer for heat preservation; illuminated on/off switch; auto-shut off; 2200 W power for rapid boil."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk-8870",
+   "model": "SK-8870",
+   "retailPrice": 50000,
+   "specs": "1 L capacity; auto shut off; dark stainless steel body; dry-boil safety protection; double layer for heat preservation; illuminated on/off switch; auto-shut off; 2200 W power for rapid boil."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-boombox-2",
+   "model": "BOOMBOX 2",
+   "retailPrice": 270000,
+   "specs": "Portable rechargeable speaker, 80 W power, IPX6 water resistance, 15000mAh battery, 8-10 hrs playback time, wireless karaoke microphone, USB/FM radio/SD card/AUX/mic input support, bass boost feature, LED lighting, ink black/ivory white/klein blue/red color options."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-tf1302",
+   "model": "TF1302",
+   "retailPrice": 60000,
+   "specs": "Tower fan, table-top design, 13 inch fan, variable speed modes, 120° oscillation, white color."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-tf2902tr-l",
+   "model": "TF2902TR-L",
+   "retailPrice": 140000,
+   "specs": "Tower fan, 30 inch fan, variable speed & wind mode, 12 hour timer, 120° oscillation, LED display, remote control, white color."
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-tf4001tr-l",
+   "model": "TF4001TR-L",
+   "retailPrice": 180000,
+   "specs": "Tower fan, 40 inch fan, variable speed & wind mode, 12 hour timer, 120° oscillation, LED display, remote control, white color."
+  }
+ ]
+}

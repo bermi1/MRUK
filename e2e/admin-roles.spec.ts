@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import type { Page } from '@playwright/test';
+import { routeEvent } from '@bt/core';
 import { expect, test } from './fixtures';
 import { staffSignIn } from './staff';
 
@@ -28,6 +29,13 @@ async function shoot(page: Page, name: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
+test.afterAll(async () => {
+  const c = new PrismaClient({ datasources: { db: { url: DB_URL } } });
+  await c.product.update({ where: { id: 'skywood-tf1302' }, data: { stock: 10 } });
+  await c.staffTask.deleteMany({ where: { entityId: 'skywood-tf1302', kind: { in: ['stock.reorder', 'stock.review'] } } });
+  await c.$disconnect();
+});
+
 const ROLES = [
   { who: 'finance', email: 'finance@mruk.co.tz', role: 'Finance', sees: ['dash-finance-revenue', 'dash-finance-collect'], money: true, task: /Pay Later|Azania|payment|Payment/ },
   { who: 'warehouse', email: 'daudi@mruk.co.tz', role: 'Storekeeper', sees: ['dash-warehouse', 'dash-warehouse-queue', 'dash-warehouse-stock'], money: false, task: /Reorder|Pack order/ },
@@ -38,6 +46,14 @@ const ALL_WIDGETS = ['dash-overview', 'dash-teams', 'dash-finance-revenue', 'das
 
 for (const r of ROLES) {
   test(`${r.who} sees their own dashboard, tasks first, and no figures they lack permission for`, async ({ page }) => {
+    // Every product starts at stock 10 (retail price import), so there is no seeded low-stock task: open one here for a Skywood product.
+    const c = new PrismaClient({ datasources: { db: { url: DB_URL } } });
+    await c.product.update({ where: { id: 'skywood-tf1302' }, data: { stock: 2 } });
+    for (const spec of routeEvent({ type: 'stock.level', brand: 'skywood', productId: 'skywood-tf1302', model: 'TF1302', stock: 2, hidden: false }).open) {
+      if (await c.staffTask.findFirst({ where: { key: spec.key, status: 'open' } })) continue;
+      await c.staffTask.create({ data: { kind: spec.kind, category: spec.category, title: spec.title, detail: spec.detail, roleId: spec.role, brandKey: spec.brand, entity: spec.entity, entityId: spec.entityId, href: spec.href, priority: spec.priority, key: spec.key } });
+    }
+    await c.$disconnect();
     await signIn(page, r.email);
     await expect(page.getByTestId('dash-hello')).toContainText(r.role);
     const tasks = page.getByTestId('dash-tasks');

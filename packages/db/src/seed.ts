@@ -46,6 +46,8 @@ interface RawProduct {
   /** Draft products (client photo/spec pack): hidden, price 0 and stock 0 until staff publish them. */
   hidden?: boolean;
   draft?: boolean;
+  /** Was a draft until the 2026 retail price list gave it a price: seeded like a draft (no demo rating, stock 0) but published when it has a photo. */
+  fromDraft?: boolean;
   description?: string;
   specs?: { label: string; value: string }[];
 }
@@ -246,6 +248,79 @@ async function syncBrandDrafts(BT: ReturnType<typeof loadHandoff>, key: 'mruk' |
   console.log(`${key === 'mruk' ? 'Mr UK' : 'Skywood'} drafts: ${created} created (hidden, no price), ${skipped} skipped, ${newCats} categor${newCats === 1 ? 'y' : 'ies'} and ${subs} sub-categor${subs === 1 ? 'y' : 'ies'} added.`);
 }
 
+/**
+ * One-time import of the client's official 2026 retail price list (packages/db/data/retail-prices-2026.json, RETAIL column only).
+ * Runs when Setting "priceFeed.version" differs from the file's version, then stores the version, so a re-run does nothing
+ * and later price edits in the admin are never overwritten. Products not in the feed are untouched. For each feed row:
+ * sets Product.price; fills empty features and description from the spec text; publishes a draft (price 0, hidden) that now
+ * has a price (see the second pass). One audit entry per changed product (actor "system:price-feed").
+ */
+const PRICE_FEED_KEY = 'priceFeed.version';
+const STARTING_STOCK = 10;
+interface PriceFeed { version: string; rows: { brandKey: string; productId: string; model: string; retailPrice: number; specs: string }[] }
+function loadPriceFeed(): PriceFeed {
+  return JSON.parse(readFileSync(resolve(here, '../data/retail-prices-2026.json'), 'utf8')) as PriceFeed;
+}
+/** First four items of a spec sentence, used as features only when a product has none. */
+function featuresFromSpecs(text: string): string[] {
+  return text.replace(/\.$/, '').split(/[;,]\s+/).map((x) => x.trim()).filter(Boolean).slice(0, 4).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
+}
+async function syncPriceFeed() {
+  const feed = loadPriceFeed();
+  const done = await prisma.setting.findUnique({ where: { key: PRICE_FEED_KEY } });
+  if ((done?.value as { version?: string } | null)?.version === feed.version) {
+    console.log(`Price feed ${feed.version} already applied.`);
+    return;
+  }
+  let changed = 0, same = 0, missing = 0, unhidden = 0, restocked = 0, needsPrice = 0, noPhoto = 0, filled = 0;
+  const cats = new Map((await prisma.category.findMany({ select: { id: true, name: true } })).map((c) => [c.id, c.name]));
+  // A database that already took an earlier feed version only gets the publish/stock pass for products still at stock 0 or hidden,
+  // so prices and stock staff changed since are never overwritten.
+  const earlier = !!(done?.value as { version?: string } | null)?.version;
+  for (const row of earlier ? [] : feed.rows) {
+    const p = await prisma.product.findUnique({ where: { id: row.productId } });
+    if (!p || p.brandKey !== row.brandKey) { missing++; continue; }
+    const data: { price?: number; hidden?: boolean; features?: string[]; description?: string } = {};
+    if (p.price !== row.retailPrice) data.price = row.retailPrice;
+    if (!p.features.length && row.specs) data.features = featuresFromSpecs(row.specs);
+    if (!p.description.trim() && row.specs) data.description = row.specs;
+    if (!Object.keys(data).length) { same++; continue; }
+    await prisma.product.update({ where: { id: p.id }, data });
+    if (data.features || data.description) {
+      filled++;
+      const specs = (p.specs as { label: string; value: string }[] | null) ?? [];
+      await prisma.productEmbedding.upsert({
+        where: { productId: p.id },
+        create: { productId: p.id, text: embeddingText({ model: p.model, name: p.name, sub: p.sub, features: data.features ?? p.features, description: data.description ?? p.description, specs } as RawProduct, cats.get(p.categoryId)) },
+        update: { text: embeddingText({ model: p.model, name: p.name, sub: p.sub, features: data.features ?? p.features, description: data.description ?? p.description, specs } as RawProduct, cats.get(p.categoryId)) },
+      });
+    }
+    await prisma.auditLog.create({
+      data: {
+        actor: 'system:price-feed', action: 'catalogue.price-feed', entity: 'Product', entityId: p.id,
+        diff: { version: feed.version, price: { from: p.price, to: row.retailPrice }, ...(data.features || data.description ? { specsFilled: true } : {}) },
+      },
+    });
+    changed++;
+  }
+  // Client decision: every product that has a price is published with stock 10 (once; later staff edits win). Products with
+  // no price stay hidden (the store would show TZS 0) and are counted as "needs price"; products without a photo are published too.
+  for (const p of await prisma.product.findMany({ where: { brandKey: { in: ['mruk', 'skywood'] } } })) {
+    if (p.price <= 0) { if (p.hidden || p.stock === 0) needsPrice++; continue; }
+    if (earlier ? p.stock > 0 && !p.hidden : p.stock === STARTING_STOCK && !p.hidden) continue;
+    await prisma.product.update({ where: { id: p.id }, data: { stock: STARTING_STOCK, hidden: false } });
+    await prisma.auditLog.create({
+      data: { actor: 'system:price-feed', action: 'catalogue.price-feed.publish', entity: 'Product', entityId: p.id, diff: { version: feed.version, stock: { from: p.stock, to: STARTING_STOCK }, hidden: { from: p.hidden, to: false } } },
+    });
+    restocked++;
+    if (p.hidden) unhidden++;
+    if (!p.images.length) noPhoto++;
+  }
+  const summary = { version: feed.version, at: new Date().toISOString(), changed, restocked, unhidden, needsPrice, noPhoto };
+  await prisma.setting.upsert({ where: { key: PRICE_FEED_KEY }, create: { key: PRICE_FEED_KEY, value: summary }, update: { value: summary } });
+  console.log(`Price feed ${feed.version}: ${changed} price/spec update(s) (${filled} with specs filled), ${same} already current, ${missing} not found; ${restocked} product(s) set to stock ${STARTING_STOCK} and published (${unhidden} were hidden, ${noPhoto} without a photo); ${needsPrice} left hidden without a price.`);
+}
+
 /** Default social profiles on a live database: only when the brand has none yet (staff edits always win). */
 /** JSON with sorted keys (Postgres jsonb does not keep key order). */
 function canonical(v: unknown): string {
@@ -313,6 +388,8 @@ async function syncTokens() {
     await syncBrandDrafts(BT, key);
     await syncBrandPhotos(BT, key);
   }
+  // After drafts and photos, so a former draft has its photos when the price publishes it.
+  await syncPriceFeed();
 }
 
 async function main() {
@@ -380,7 +457,7 @@ async function main() {
       await prisma.category.create({ data: { id: `${key}-${c.id}`, brandKey: key, slug: c.id, name: c.name, short: c.short, img: c.img, subs: c.subs, sort: i } });
     }
     const list = BT.productsAll(key);
-    const live = list.filter((p) => !p.draft).length;
+    const live = list.filter((p) => !p.draft && !p.fromDraft).length;
     for (const [i, p] of list.entries()) {
       products.push(p);
       const images = LOCAL_IMAGES[p.id] ? [LOCAL_IMAGES[p.id]!] : p.images?.length ? p.images : p.img ? [p.img] : [];
@@ -388,6 +465,13 @@ async function main() {
         // Drafts: hidden with no price or stock; no rnd() call so the demo data below stays the same.
         await prisma.product.create({
           data: { id: p.id, brandKey: key, categoryId: `${key}-${p.cat}`, sub: p.sub, model: p.model, name: p.name, price: 0, stock: 0, features: p.features, description: p.description ?? '', specs: p.specs ?? [], images, tag: '', hidden: true, reviews: 0, embedding: { create: { text: embeddingText(p, cats.find((c) => c.id === p.cat)?.name) } } },
+        });
+        continue;
+      }
+      if (p.fromDraft) {
+        // Former drafts priced from the 2026 retail list: stock stays 0 until the client supplies it; no rnd() call (demo data unchanged).
+        await prisma.product.create({
+          data: { id: p.id, brandKey: key, categoryId: `${key}-${p.cat}`, sub: p.sub, model: p.model, name: p.name, price: p.price, stock: p.stock, features: p.features, description: p.description ?? '', specs: p.specs ?? [], images, tag: '', hidden: !!p.hidden, reviews: 0, embedding: { create: { text: embeddingText(p, cats.find((c) => c.id === p.cat)?.name) } } },
         });
         continue;
       }
@@ -402,6 +486,7 @@ async function main() {
           price: p.price,
           stock: p.stock,
           features: p.features,
+          description: p.description ?? '',
           images,
           tag: p.tag,
           rating: Math.round((4.5 + rnd() * 0.45) * 10) / 10,
@@ -696,6 +781,8 @@ async function main() {
       { key: 'regions', value: REGIONS.map((r) => ({ ...r })) },
       // Pay Later by Azania Bank starts OFF for both brands (agreement with the bank still being negotiated).
       // Owners/managers switch it on in Admin › Settings; e2e tests that need it switch it on first.
+      // The fresh catalogue already carries the retail price list, so the one-time deploy import has nothing to do.
+      { key: PRICE_FEED_KEY, value: { version: loadPriceFeed().version, at: new Date().toISOString(), by: 'seed' } },
       { key: 'payLater.mruk', value: { enabled: false, updatedBy: 'seed', at: new Date().toISOString() } },
       { key: 'payLater.skywood', value: { enabled: false, updatedBy: 'seed', at: new Date().toISOString() } },
     ],
