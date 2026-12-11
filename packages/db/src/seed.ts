@@ -321,6 +321,47 @@ async function syncPriceFeed() {
   console.log(`Price feed ${feed.version}: ${changed} price/spec update(s) (${filled} with specs filled), ${same} already current, ${missing} not found; ${restocked} product(s) set to stock ${STARTING_STOCK} and published (${unhidden} were hidden, ${noPhoto} without a photo); ${needsPrice} left hidden without a price.`);
 }
 
+/**
+ * One-time import of short product descriptions (packages/db/data/product-descriptions-2026.json), written only from the client's
+ * websites, the official 2026 price list and the catalogue. Runs when Setting "descriptionFeed.version" differs from the file's
+ * version. Fills Product.description ONLY when it is empty or still the generic default (the raw price-list spec text the price
+ * feed stored); staff-edited copy is never overwritten. One audit entry per changed product (actor "system:description-feed").
+ */
+const DESC_FEED_KEY = 'descriptionFeed.version';
+interface DescFeed { version: string; rows: { brandKey: string; productId: string; model: string; description: string; source: string }[] }
+function loadDescFeed(): DescFeed {
+  return JSON.parse(readFileSync(resolve(here, '../data/product-descriptions-2026.json'), 'utf8')) as DescFeed;
+}
+async function syncDescriptionFeed() {
+  const feed = loadDescFeed();
+  const done = await prisma.setting.findUnique({ where: { key: DESC_FEED_KEY } });
+  if ((done?.value as { version?: string } | null)?.version === feed.version) {
+    console.log(`Description feed ${feed.version} already applied.`);
+    return;
+  }
+  const generic = new Map(loadPriceFeed().rows.map((r) => [r.productId, r.specs.trim()]));
+  const cats = new Map((await prisma.category.findMany({ select: { id: true, name: true } })).map((c) => [c.id, c.name]));
+  let changed = 0, kept = 0, missing = 0;
+  for (const row of feed.rows) {
+    const p = await prisma.product.findUnique({ where: { id: row.productId } });
+    if (!p || p.brandKey !== row.brandKey) { missing++; continue; }
+    const cur = p.description.trim();
+    if (cur && cur !== generic.get(p.id) && cur !== row.description) { kept++; continue; }
+    if (cur === row.description) continue;
+    await prisma.product.update({ where: { id: p.id }, data: { description: row.description } });
+    const specs = (p.specs as { label: string; value: string }[] | null) ?? [];
+    const text = embeddingText({ model: p.model, name: p.name, sub: p.sub, features: p.features, description: row.description, specs } as RawProduct, cats.get(p.categoryId));
+    await prisma.productEmbedding.upsert({ where: { productId: p.id }, create: { productId: p.id, text }, update: { text } });
+    await prisma.auditLog.create({
+      data: { actor: 'system:description-feed', action: 'catalogue.description-feed', entity: 'Product', entityId: p.id, diff: { version: feed.version, source: row.source, description: { from: cur, to: row.description } } },
+    });
+    changed++;
+  }
+  const summary = { version: feed.version, at: new Date().toISOString(), changed, kept, missing };
+  await prisma.setting.upsert({ where: { key: DESC_FEED_KEY }, create: { key: DESC_FEED_KEY, value: summary }, update: { value: summary } });
+  console.log(`Description feed ${feed.version}: ${changed} description(s) set, ${kept} staff-edited kept, ${missing} not found.`);
+}
+
 /** Default social profiles on a live database: only when the brand has none yet (staff edits always win). */
 /** JSON with sorted keys (Postgres jsonb does not keep key order). */
 function canonical(v: unknown): string {
@@ -390,6 +431,7 @@ async function syncTokens() {
   }
   // After drafts and photos, so a former draft has its photos when the price publishes it.
   await syncPriceFeed();
+  await syncDescriptionFeed();
 }
 
 async function main() {
@@ -783,6 +825,8 @@ async function main() {
       // Owners/managers switch it on in Admin › Settings; e2e tests that need it switch it on first.
       // The fresh catalogue already carries the retail price list, so the one-time deploy import has nothing to do.
       { key: PRICE_FEED_KEY, value: { version: loadPriceFeed().version, at: new Date().toISOString(), by: 'seed' } },
+      // brand-data.js already carries the descriptions, so the one-time deploy import has nothing to do.
+      { key: DESC_FEED_KEY, value: { version: loadDescFeed().version, at: new Date().toISOString(), by: 'seed' } },
       { key: 'payLater.mruk', value: { enabled: false, updatedBy: 'seed', at: new Date().toISOString() } },
       { key: 'payLater.skywood', value: { enabled: false, updatedBy: 'seed', at: new Date().toISOString() } },
     ],
