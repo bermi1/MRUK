@@ -269,9 +269,12 @@ export default async function ProductPage({ params }: { params: Promise<{ brand:
             {p.model}
           </div>
           <h1 style={{ margin: '8px 0 0', fontSize: 'clamp(26px, 2.8vw, 38px)', lineHeight: 1.1, fontWeight: 500, letterSpacing: '-.02em' }}>{p.name}</h1>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#B7791F', fontWeight: 600, marginTop: 10 }}>
-            <Stars value={p.rating} size={15} /> <span style={{ color: 'var(--muted)', fontWeight: 500 }}>{p.rating.toFixed(1)} · {p.reviews} reviews</span>
-          </div>
+          {/* Stars only when there are real reviews behind them (same rule as the product card). */}
+          {p.reviews > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#B7791F', fontWeight: 600, marginTop: 10 }}>
+              <Stars value={p.rating} size={15} /> <span style={{ color: 'var(--muted)', fontWeight: 500 }}>{p.rating.toFixed(1)} · {p.reviews} reviews</span>
+            </div>
+          )}
           {priced ? (
             <>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
