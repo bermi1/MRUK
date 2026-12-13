@@ -55,3 +55,28 @@ test('owner removes and adds a permission for one finance user; their nav and pa
     await clearOverrides();
   }
 });
+
+// Security check 2026-12 (SC-03): a staff manager who is not full-access cannot take over an Admin account.
+test('a staff manager without full access cannot set a temporary password on an Admin', async ({ browser, baseURL }) => {
+  const c = db();
+  await c.staffUser.update({ where: { email: FINANCE }, data: { grantPermissions: ['settings'], revokePermissions: [] } });
+  const before = (await c.staffUser.findUniqueOrThrow({ where: { email: OWNER } })).passwordHash;
+  await c.$disconnect();
+  const page = await (await browser.newContext({ baseURL })).newPage();
+  try {
+    await staffSignIn(page, FINANCE);
+    await page.goto('/admin/settings');
+    const row = page.locator('tr', { hasText: OWNER });
+    await row.getByText('Manage', { exact: true }).click();
+    page.once('dialog', (d) => void d.accept());
+    await row.getByRole('button', { name: 'Set temporary password' }).click();
+    await expect(row.getByText('Only an Admin can manage full-access accounts')).toBeVisible();
+  } finally {
+    await page.context().close();
+    const d = db();
+    await d.staffUser.update({ where: { email: FINANCE }, data: { grantPermissions: [], revokePermissions: [] } });
+    const after = (await d.staffUser.findUniqueOrThrow({ where: { email: OWNER } })).passwordHash;
+    await d.$disconnect();
+    expect(after).toBe(before);
+  }
+});

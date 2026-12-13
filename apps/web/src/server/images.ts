@@ -13,6 +13,10 @@ export class ImageConvertError extends Error {}
  */
 export async function toWebp(bytes: Uint8Array): Promise<Uint8Array> {
   try {
+    // Allow-list by what the decoder actually finds (not the browser's type or file name): no SVG (external
+    // references), no PDF, GIF or TIFF, whatever the upload claimed to be.
+    const meta = await sharp(bytes, { failOn: 'error', limitInputPixels: 60_000_000 }).metadata();
+    if (!meta.format || !['jpeg', 'png', 'webp'].includes(meta.format)) throw new Error('format');
     const out = await sharp(bytes, { failOn: 'error', limitInputPixels: 60_000_000 })
       .rotate()
       .resize({ width: MAX_IMAGE_SIDE, height: MAX_IMAGE_SIDE, fit: 'inside', withoutEnlargement: true })

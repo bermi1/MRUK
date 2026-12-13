@@ -154,10 +154,12 @@ describe('cancellation policy (draft default)', () => {
 });
 
 describe('Pay Later task routing', () => {
-  it('completed loan goes to the warehouse with the cash to collect', () => {
+  it('completed loan goes to the warehouse with a cash reminder but no money figure', () => {
     const r = routeEvent({ type: 'loan.completed', brand: 'mruk', number: 'MU-1', cash: 130_000 });
     expect(r.open[0]).toMatchObject({ kind: 'order.pack', role: 'warehouse' });
-    expect(r.open[0]!.detail).toContain('130,000');
+    expect(r.open[0]!.detail).toContain('cash balance');
+    // Warehouse staff have no finance permission: the amount is on the order, not in the task text.
+    expect(r.open[0]!.detail).not.toContain('130,000');
     expect(routeEvent({ type: 'loan.completed', brand: 'mruk', number: 'MU-1', cash: 0 }).open[0]!.detail).not.toContain('cash');
   });
   it('unknown loan opens an urgent Finance check; resolving closes it', () => {

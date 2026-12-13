@@ -20,7 +20,7 @@ import { integrations } from '@/server/integrations';
 import { CheckoutError, createShopSale, invoiceLink, requestBankDecision, transitionOrder, editOrderItems } from '@/server/orders';
 import { env } from '@/server/env';
 import { limit } from '@/server/ratelimit';
-import { AMBASSADOR_DEFAULTS, ambassadorTotals, effectivePermissions, permissionOverrides, rolePermissions, normaliseCode, normalizeTzPhone, REGIONS, SHOP_PAYMENT_METHODS, splitRoles, suggestAmbassadorCode } from '@bt/core';
+import { AMBASSADOR_DEFAULTS, ambassadorTotals, effectivePermissions, permissionOverrides, rolePermissions, normaliseCode, normalizeTzPhone, REGIONS, SHOP_PAYMENT_METHODS, splitRoles, STAFF_ADMIN_PERMISSION, suggestAmbassadorCode } from '@bt/core';
 import { RateLimitError } from '@/server/ratelimit';
 import { setPayLater } from '@/server/paylater';
 import { recordPayLaterReturn, resolveUnknownLoan, setSettlementStatus } from '@/server/azania-advance';
@@ -912,12 +912,26 @@ async function rolesFrom(fd: FormData): Promise<{ main: string; extra: string[] 
   return picked;
 }
 
+/**
+ * Full-access accounts (Admin / Management, permission '*') can only be created, changed, reset or
+ * re-roled by someone who also has full access. A staff manager with a narrower role must not be able
+ * to take over an Admin account (temporary password / 2FA reset) or hand out full access.
+ */
+async function assertCanTouchStaff(ctx: StaffContext, target?: { roleId: string; extraRoles: string[] } | null, newRoles: string[] = []) {
+  if (ctx.permissions.includes('*')) return;
+  const ids = [...new Set([...(target ? [target.roleId, ...target.extraRoles] : []), ...newRoles])];
+  if (!ids.length) return;
+  const full = await prisma.role.count({ where: { id: { in: ids }, permissions: { has: '*' } } });
+  if (full) throw new AuthError('Only an Admin can manage full-access accounts or give full access');
+}
+
 export async function createStaffAction(fd: FormData): Promise<ActionResult<Msg>> {
   return run('settings', async (ctx) => {
     const f = z.object({ name: textZ(80, 2), email: z.string().trim().toLowerCase().email('Enter a valid email').max(160) }).parse(fields(fd));
     const picked = await rolesFrom(fd);
     const brands = brandsFrom(fd);
     if (!brands.length) throw new Error('Choose at least one brand');
+    await assertCanTouchStaff(ctx, null, [picked.main, ...picked.extra]);
     const temp = tempPassword();
     const u = await prisma.staffUser.create({ data: { name: f.name, email: f.email, roleId: picked.main, extraRoles: picked.extra, brands, passwordHash: hashPassword(temp), mustChangePassword: true } });
     await audit(ctx.email, 'staff.create', 'StaffUser', u.id, { roles: [picked.main, ...picked.extra], brands });
@@ -932,6 +946,7 @@ export async function updateStaffAction(id: string, fd: FormData): Promise<Actio
     if (!u) throw new Error('User not found');
     const f = fields(fd);
     const picked = await rolesFrom(fd);
+    await assertCanTouchStaff(ctx, u, [picked.main, ...picked.extra]);
     const roleId = picked.main;
     const extraRoles = picked.extra;
     const brands = brandsFrom(fd);
@@ -956,7 +971,10 @@ export async function updateStaffPermissionsAction(id: string, fd: FormData): Pr
   return run('settings', async (ctx) => {
     const u = await prisma.staffUser.findUnique({ where: { id: idZ.parse(id) }, include: { role: true } });
     if (!u) throw new Error('User not found');
+    await assertCanTouchStaff(ctx, u);
+    if (u.id === ctx.id && !ctx.permissions.includes('*')) throw new AuthError('You cannot change your own permissions');
     const ticked = z.array(z.string().max(40)).max(100).parse(fd.getAll('perm'));
+    if (!ctx.permissions.includes('*') && ticked.includes(STAFF_ADMIN_PERMISSION) && !effectivePermissions({ role: u.role.permissions, grants: u.grantPermissions, revokes: u.revokePermissions }).includes(STAFF_ADMIN_PERMISSION)) throw new AuthError('Only an Admin can give staff-management access');
     const extra = u.extraRoles.length ? await prisma.role.findMany({ where: { id: { in: u.extraRoles } }, select: { permissions: true } }) : [];
     const roles = { role: u.role.permissions, extra: extra.map((r) => r.permissions) };
     const current = effectivePermissions({ ...roles, grants: u.grantPermissions, revokes: u.revokePermissions });
@@ -982,6 +1000,7 @@ export async function resetStaffTotpAction(id: string): Promise<ActionResult<Msg
   return run('settings', async (ctx) => {
     const u = await prisma.staffUser.findUnique({ where: { id: idZ.parse(id) } });
     if (!u) throw new Error('User not found');
+    await assertCanTouchStaff(ctx, u);
     await prisma.staffUser.update({ where: { id: u.id }, data: { totpEnabled: false, totpSecretEnc: null } });
     await prisma.session.deleteMany({ where: { staffId: u.id } });
     await audit(ctx.email, 'staff.reset_2fa', 'StaffUser', u.id);
@@ -996,6 +1015,7 @@ export async function setTempPasswordAction(id: string): Promise<ActionResult<Ms
     const u = await prisma.staffUser.findUnique({ where: { id: idZ.parse(id) } });
     if (!u) throw new Error('User not found');
     if (u.id === ctx.id) throw new Error('Change your own password from My account');
+    await assertCanTouchStaff(ctx, u);
     const temp = tempPassword();
     await prisma.staffUser.update({ where: { id: u.id }, data: { passwordHash: hashPassword(temp), mustChangePassword: true, passwordChangedAt: null, failedLogins: 0, lockedUntil: null } });
     await prisma.session.deleteMany({ where: { staffId: u.id } });

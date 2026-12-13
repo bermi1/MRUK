@@ -184,7 +184,7 @@ function packTask(brand: string, number: string, why: string): TaskSpec {
 const SETTLEMENTS_HREF = '/admin/settlements';
 
 function loanPackTask(brand: string, number: string, cash: number): TaskSpec {
-  return packTask(brand, number, cash > 0 ? `Pay Later loan completed; collect ${cash.toLocaleString('en-US')} TZS cash on delivery` : 'Pay Later loan completed');
+  return packTask(brand, number, cash > 0 ? `Pay Later loan completed; collect the cash balance on delivery (amount on the order)` : 'Pay Later loan completed');
 }
 
 /** Pure routing rules. Returns tasks to open and tasks to close for one event. */

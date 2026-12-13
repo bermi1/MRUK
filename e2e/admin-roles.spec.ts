@@ -100,6 +100,8 @@ test('owner keeps the full multi-brand view with work by team', async ({ page })
 
 test('a store order is routed to the warehouse, notified, and closed when done', async ({ page }) => {
   const db = new PrismaClient({ datasources: { db: { url: DB_URL } } });
+  // Other specs buy this item too: make sure it is in stock for this run.
+  await db.product.update({ where: { id: 'mruk-pump-control' }, data: { stock: 10, hidden: false } });
   // Buy a Mr UK item, paying by card.
   await page.goto('/mruk/p/mruk-pump-control');
   await page.getByRole('radio', { name: /Pay in full/ }).click();

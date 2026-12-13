@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { discoveredPoolerHost, prisma } from '@bt/db';
 import { staff2faRequired } from '@/server/auth';
+import { env } from '@/server/env';
+import { staffForRoute } from '@/server/admin/context';
+import { timingSafeEqual } from 'node:crypto';
 
 /**
  * Deployment self-check. Reports which settings are present (never their values),
@@ -27,7 +30,18 @@ function describeUrl(name: string) {
   }
 }
 
-export async function GET() {
+/** Detail (hosts, counts, which settings are missing) is for signed-in staff with 'settings' or the CRON_SECRET bearer; everyone else only learns up/down. */
+async function mayDetail(req: Request): Promise<boolean> {
+  if (env.CRON_SECRET.length >= 16) {
+    const got = Buffer.from(req.headers.get('authorization') ?? '');
+    const want = Buffer.from(`Bearer ${env.CRON_SECRET}`);
+    if (got.length === want.length && timingSafeEqual(got, want)) return true;
+  }
+  const ctx = await staffForRoute().catch(() => null);
+  return !!ctx?.can('settings');
+}
+
+export async function GET(req: Request) {
   const settings: Record<string, string> = {};
   for (const k of REQUIRED) settings[k] = k.endsWith('_URL') && k !== 'APP_URL' ? describeUrl(k) : process.env[k] ? 'set' : 'missing';
   for (const k of OPTIONAL) settings[k] = k === 'STORAGE_ADAPTER' || k === 'DEMO_MODE' || k === 'DB_SETUP_ON_BUILD' ? (process.env[k] ?? 'not set') : process.env[k] ? 'set' : 'not set';
@@ -57,5 +71,6 @@ export async function GET() {
   const ok = !Object.values(settings).some((v) => v.startsWith('missing') || v.startsWith('derived, but') || v.includes('WARNING') || v.includes('but')) && database.reachable === true && Number(database.products ?? 0) > 0;
   // Staff sign-in mode (STAFF_2FA_REQUIRED=false temporarily allows password-only sign-in).
   const staffSignIn = staff2faRequired() ? 'password + authenticator code' : 'password only (STAFF_2FA_REQUIRED=false)';
+  if (!(await mayDetail(req))) return NextResponse.json({ ok, staff2faRequired: staff2faRequired() }, { status: ok ? 200 : 503, headers: { 'Cache-Control': 'no-store' } });
   return NextResponse.json({ ok, environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV, staffSignIn, staff2faRequired: staff2faRequired(), settings, database }, { status: ok ? 200 : 503, headers: { 'Cache-Control': 'no-store' } });
 }
