@@ -25,11 +25,12 @@ test.afterAll(async () => {
 
 test('drafts stay out of the store, cannot be published without a price, and publish in one click once priced', async ({ page }) => {
   // Storefront: drafts are not listed, not in the sitemap or llms.txt, and their pages are not found.
-  expect((await page.request.get(`/skywood/p/${OTHER}`)).status()).toBe(404);
-  const sitemap = await (await page.request.get('/sitemap.xml')).text();
-  expect(sitemap).not.toContain(OTHER);
-  expect(sitemap).not.toContain(PID);
-  expect(await (await page.request.get('/llms.txt')).text()).not.toContain('SK-G02');
+  // The store catalogue is cached for up to 60 s and beforeEach hid these products straight in the database,
+  // so wait for the cache to catch up (a draft with a photo may have been shown as "price coming soon" before).
+  test.setTimeout(240_000);
+  await expect.poll(async () => (await page.request.get(`/skywood/p/${OTHER}`)).status(), { timeout: 90_000, intervals: [5_000] }).toBe(404);
+  await expect.poll(async () => { const s = await (await page.request.get('/sitemap.xml')).text(); return s.includes(OTHER) || s.includes(PID); }, { timeout: 90_000, intervals: [5_000] }).toBe(false);
+  await expect.poll(async () => (await (await page.request.get('/llms.txt')).text()).includes('SK-G02'), { timeout: 90_000, intervals: [5_000] }).toBe(false);
 
   await staffSignIn(page, 'bernard@bermitechs.com');
   // Sidebar badge on Products and the Drafts filter with its count.
