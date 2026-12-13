@@ -19,6 +19,8 @@ import { productLabel, publicUrl } from '@/lib/site';
 import { breadcrumbLd, graph, pageMeta, productDescription, productLd, productTitle } from '@/server/seo';
 import { payLaterOn } from '@/server/paylater';
 import { CompareSimilar } from '@/components/store/pdp/CompareSimilar';
+import { PriceSoon } from '@/components/store/PriceSoon';
+import { isPriced } from '@/lib/priced';
 import { cleanSpecs, deliveryFee, featureFacts, FREE_DELIVERY_THRESHOLD, highlights, REGIONS, MAX_ADVANCE_TERM } from '@bt/core';
 
 /** Server-side title, description, canonical and OG/Twitter card (image, model, name, price in TZS). */
@@ -49,6 +51,7 @@ export default async function ProductPage({ params }: { params: Promise<{ brand:
   const [brand, p, products, cmp, cart, suppliers, t, payLater, flash] = await Promise.all([getBrand(key), getProduct(key, id), getProducts(key), getCompareIds(key), getCart(key), getSuppliers(key), getT(), payLaterOn(key), getFlashDeals(key)]);
   // getProducts already applies live deals (p.price = what the customer pays); the deal gives its end date.
   const deal = flash.find((f) => f.id === p.id);
+  const priced = isPriced(p);
   const st = stockState(p.stock);
   const stockText = st === 'out' ? t('outOfStock') : st === 'low' ? t('onlyLeft', { n: p.stock }) : t('inStock', { n: p.stock });
   const jsonLd = graph(
@@ -198,7 +201,7 @@ export default async function ProductPage({ params }: { params: Promise<{ brand:
       </div>
     ),
   });
-  if (payLater)
+  if (payLater && priced)
     sections.push({
       id: 'pay-later',
       title: t('pdPayLater'),
@@ -231,7 +234,7 @@ export default async function ProductPage({ params }: { params: Promise<{ brand:
   // live with a photo (getProducts already drops hidden ones), up to 3, closest in price. None: no section.
   const kind = (x: { sub: string }) => x.sub.trim().toLowerCase();
   const similar = products
-    .filter((x) => x.id !== p.id && x.cat === p.cat && kind(p) !== '' && kind(x) === kind(p) && x.img)
+    .filter((x) => priced && x.id !== p.id && x.cat === p.cat && kind(p) !== '' && kind(x) === kind(p) && x.img)
     .sort((a, b) => Math.abs(a.price - p.price) - Math.abs(b.price - p.price))
     .slice(0, 3);
   // Skywood: a quiet rail of other pieces in the same category (photos only, max 8).
@@ -269,6 +272,8 @@ export default async function ProductPage({ params }: { params: Promise<{ brand:
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#B7791F', fontWeight: 600, marginTop: 10 }}>
             <Stars value={p.rating} size={15} /> <span style={{ color: 'var(--muted)', fontWeight: 500 }}>{p.rating.toFixed(1)} · {p.reviews} reviews</span>
           </div>
+          {priced ? (
+            <>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
             <span data-testid="pdp-price" style={{ fontSize: 'clamp(26px, 3vw, 34px)', fontWeight: 600, letterSpacing: '-.02em' }}>{fmt(p.price)}</span>
             {p.off > 0 && (
@@ -285,7 +290,11 @@ export default async function ProductPage({ params }: { params: Promise<{ brand:
             <i aria-hidden="true" />
             {stockText}
           </div>
+            </>
+          ) : null}
           <Highlights items={highlights(features, 4)} label={t('pdHighlights')} />
+          {priced ? (
+            <>
           <BuyBox
             brand={key}
             product={{ id: p.id, name: p.name, model: p.model, price: p.price, stock: p.stock, img: p.img, features: p.features }}
@@ -295,6 +304,10 @@ export default async function ProductPage({ params }: { params: Promise<{ brand:
             payLater={payLater}
             labels={{ payInFull: t('payInFull'), payInFullSub: payLater ? t('payInFullSub') : t('payInFullSubCard'), salaryAdvance: payLater ? t('salaryAdvance') : '', salaryAdvanceSub: payLater ? t('salaryAdvanceSub') : '', addToCart: t('addToCart'), buyNow: t('buyNow'), buyWithAdvance: payLater ? t('buyWithAdvance') : '', share: t('share'), outOfStock: t('outOfStock') }}
           />
+            </>
+          ) : (
+            <PriceSoon whatsapp={brand.whatsapp} brandName={brand.name} p={p} variant="pdp" />
+          )}
           <div id="pdp-buy-sentinel" aria-hidden="true" />
           <div className="perks">
             <a href="#delivery">
@@ -329,7 +342,7 @@ export default async function ProductPage({ params }: { params: Promise<{ brand:
           </div>
         </section>
       )}
-      {p.stock > 0 && (
+      {priced && p.stock > 0 && (
       <StickyBuyBar
         brand={key}
         id={p.id}

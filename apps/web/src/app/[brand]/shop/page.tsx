@@ -9,7 +9,8 @@ import { payLaterOn } from '@/server/paylater';
 import { fmt } from '@/lib/format';
 import type { BrandKey, ProductView } from '@/lib/types';
 import { getCompareIds } from '@/server/cart';
-import { getBrand, getCategories, getProducts, photoFirst } from '@/server/catalog';
+import { getBrand, getCategories, getCatalogue, photoFirst } from '@/server/catalog';
+import { isPriced } from '@/lib/priced';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { brandTitle, itemListLd, pageMeta } from '@/server/seo';
 import { getT } from '@/server/locale';
@@ -34,7 +35,7 @@ type Q = z.infer<typeof Query>;
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ brand: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
   const { brand: key } = (await params) as { brand: BrandKey };
   const raw = await searchParams;
-  const [brand, cats, products, payLater] = await Promise.all([getBrand(key), getCategories(key), getProducts(key), payLaterOn(key)]);
+  const [brand, cats, products, payLater] = await Promise.all([getBrand(key), getCategories(key), getCatalogue(key), payLaterOn(key)]);
   const cat = cats.find((c) => c.id === (Array.isArray(raw.cat) ? raw.cat[0] : raw.cat));
   const lead = products.find((p) => p.img);
   return pageMeta({
@@ -47,10 +48,12 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
 }
 
 function sortList(list: ProductView[], sort: Sort): ProductView[] {
-  if (sort === 'low') return [...list].sort((a, b) => a.price - b.price);
-  if (sort === 'high') return [...list].sort((a, b) => b.price - a.price);
-  if (sort === 'new') return [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return photoFirst([...list].sort((a, b) => b.rating * Math.log10(10 + b.reviews) - a.rating * Math.log10(10 + a.reviews)));
+  // Products whose price is still to come always go last (sorts and filters ignore them).
+  const last = (l: ProductView[]) => [...l.filter(isPriced), ...l.filter((p) => !isPriced(p))];
+  if (sort === 'low') return last([...list].sort((a, b) => a.price - b.price));
+  if (sort === 'high') return last([...list].sort((a, b) => b.price - a.price));
+  if (sort === 'new') return last([...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+  return last(photoFirst([...list].sort((a, b) => b.rating * Math.log10(10 + b.reviews) - a.rating * Math.log10(10 + a.reviews))));
 }
 
 /** All products: every visible product with category chips, sort, price range, in-stock filter and load-more, all in the URL. */
@@ -59,7 +62,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
   const raw = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
   const q: Q = Query.parse({ cat: one(raw.cat), sort: one(raw.sort), min: one(raw.min), max: one(raw.max), stock: one(raw.stock), n: one(raw.n) });
-  const [brand, cats, products, cmp, t, payLater] = await Promise.all([getBrand(key), getCategories(key), getProducts(key), getCompareIds(key), getT(), payLaterOn(key)]);
+  const [brand, cats, products, cmp, t, payLater] = await Promise.all([getBrand(key), getCategories(key), getCatalogue(key), getCompareIds(key), getT(), payLaterOn(key)]);
   const b = `/${key}`;
   const cat = cats.find((c) => c.id === q.cat);
   const sort: Sort = q.sort ?? 'popular';
@@ -67,9 +70,10 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
   const hi = q.min !== undefined && q.max !== undefined ? Math.max(q.min, q.max) : q.max;
   // Price and stock filters first, so each category chip can show how many items it holds under them.
   const inRange = products
+    .filter((p) => (lo === undefined && hi === undefined) || isPriced(p))
     .filter((p) => lo === undefined || p.price >= lo)
     .filter((p) => hi === undefined || p.price <= hi)
-    .filter((p) => !q.stock || p.stock > 0);
+    .filter((p) => !q.stock || (isPriced(p) && p.stock > 0));
   const filtered = inRange.filter((p) => !cat || p.cat === cat.id);
   const countIn = (id: string) => inRange.filter((p) => p.cat === id).length;
   const list = sortList(filtered, sort);
@@ -86,7 +90,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
     return s ? `${b}/shop?${s}` : `${b}/shop`;
   };
   const sortLabel: Record<Sort, string> = { popular: t('sortPopular'), low: t('sortLow'), high: t('sortHigh'), new: t('sortNew') };
-  const prices = products.map((p) => p.price);
+  const prices = products.filter(isPriced).map((p) => p.price);
   const floor = prices.length ? Math.min(...prices) : 0;
   const ceil = prices.length ? Math.max(...prices) : 0;
 
@@ -146,7 +150,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
       ) : (
         <div className="shop-grid" data-testid="shop-grid">
           {shown.map((p) => (
-            <ProductCard key={p.id} p={p} brand={key} inCompare={cmp.includes(p.id)} badge={p.stock <= 0 ? t('outOfStock') : p.tag || undefined} perMonth={perMonth} />
+            <ProductCard key={p.id} p={p} brand={key} inCompare={cmp.includes(p.id)} badge={p.stock <= 0 ? t('outOfStock') : p.tag || undefined} perMonth={perMonth} ask={{ whatsapp: brand.whatsapp, brandName: brand.name }} />
           ))}
         </div>
       )}

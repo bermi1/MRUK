@@ -432,6 +432,33 @@ async function syncTokens() {
   // After drafts and photos, so a former draft has its photos when the price publishes it.
   await syncPriceFeed();
   await syncDescriptionFeed();
+  await syncPriceOnRequest();
+}
+
+/**
+ * One-time (versioned) publish of photographed products that still have no price: the store shows them with their photo and
+ * description and a "price coming soon" label (no buying) until a price > 0 is set. Runs when Setting "priceOnRequest.version"
+ * differs from this version, then stores it, so staff who hide such a product later are never overridden. Stock is left as is.
+ */
+const POR_KEY = 'priceOnRequest.version';
+const POR_VERSION = '2026-12-price-on-request-1';
+async function syncPriceOnRequest() {
+  const done = await prisma.setting.findUnique({ where: { key: POR_KEY } });
+  if ((done?.value as { version?: string } | null)?.version === POR_VERSION) {
+    console.log(`Price-on-request ${POR_VERSION} already applied.`);
+    return;
+  }
+  const rows = await prisma.product.findMany({ where: { hidden: true, price: { lte: 0 }, images: { isEmpty: false } }, select: { id: true, brandKey: true, images: true } });
+  const counts: Record<string, number> = {};
+  for (const p of rows) {
+    if (!p.images.some((u) => u.trim() !== '')) continue;
+    await prisma.product.update({ where: { id: p.id }, data: { hidden: false } });
+    await prisma.auditLog.create({ data: { actor: 'system:price-on-request', action: 'catalogue.price-on-request.publish', entity: 'Product', entityId: p.id, diff: { version: POR_VERSION, hidden: { from: true, to: false }, photos: p.images.length } } });
+    counts[p.brandKey] = (counts[p.brandKey] ?? 0) + 1;
+  }
+  const value = { version: POR_VERSION, at: new Date().toISOString(), visible: counts };
+  await prisma.setting.upsert({ where: { key: POR_KEY }, update: { value }, create: { key: POR_KEY, value } });
+  console.log(`Price-on-request ${POR_VERSION}: ${JSON.stringify(counts)} product(s) published with a photo and no price yet.`);
 }
 
 async function main() {
@@ -506,7 +533,7 @@ async function main() {
       if (p.draft) {
         // Drafts: hidden with no price or stock; no rnd() call so the demo data below stays the same.
         await prisma.product.create({
-          data: { id: p.id, brandKey: key, categoryId: `${key}-${p.cat}`, sub: p.sub, model: p.model, name: p.name, price: 0, stock: 0, features: p.features, description: p.description ?? '', specs: p.specs ?? [], images, tag: '', hidden: true, reviews: 0, embedding: { create: { text: embeddingText(p, cats.find((c) => c.id === p.cat)?.name) } } },
+          data: { id: p.id, brandKey: key, categoryId: `${key}-${p.cat}`, sub: p.sub, model: p.model, name: p.name, price: 0, stock: 0, features: p.features, description: p.description ?? '', specs: p.specs ?? [], images, tag: '', hidden: !images.some((u) => u.trim() !== ''), reviews: 0, embedding: { create: { text: embeddingText(p, cats.find((c) => c.id === p.cat)?.name) } } },
         });
         continue;
       }
@@ -826,6 +853,7 @@ async function main() {
       // The fresh catalogue already carries the retail price list, so the one-time deploy import has nothing to do.
       { key: PRICE_FEED_KEY, value: { version: loadPriceFeed().version, at: new Date().toISOString(), by: 'seed' } },
       // brand-data.js already carries the descriptions, so the one-time deploy import has nothing to do.
+      { key: POR_KEY, value: { version: POR_VERSION, at: new Date().toISOString(), by: 'seed' } },
       { key: DESC_FEED_KEY, value: { version: loadDescFeed().version, at: new Date().toISOString(), by: 'seed' } },
       { key: 'payLater.mruk', value: { enabled: false, updatedBy: 'seed', at: new Date().toISOString() } },
       { key: 'payLater.skywood', value: { enabled: false, updatedBy: 'seed', at: new Date().toISOString() } },

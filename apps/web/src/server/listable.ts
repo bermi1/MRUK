@@ -14,3 +14,6 @@ export const LISTABLE = {
 /** Same rule for a product already loaded (guards against an empty string saved as the only photo). */
 export const isListable = (p: { hidden: boolean; images: string[]; description?: string | null; features: string[] }) =>
   !p.hidden && p.images.some((u) => u.trim() !== '') && (!!p.description?.trim() || p.features.some((f) => f.trim() !== ''));
+
+/** Buyable: listable AND priced. Cart, checkout, orders and AI compare use this so an unpriced product can never be bought. */
+export const LISTABLE_PRICED = { ...LISTABLE, price: { gt: 0 } } satisfies Prisma.ProductWhereInput;

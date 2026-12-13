@@ -18,9 +18,13 @@ export function OgProduct({ price, availability, brand }: { price: number; avail
   return (
     <>
       <meta property="og:type" content="product" />
-      <meta property="product:price:amount" content={String(Math.round(price))} />
-      <meta property="product:price:currency" content="TZS" />
-      <meta property="product:availability" content={availability} />
+      {price > 0 && (
+        <>
+          <meta property="product:price:amount" content={String(Math.round(price))} />
+          <meta property="product:price:currency" content="TZS" />
+          <meta property="product:availability" content={availability} />
+        </>
+      )}
       <meta property="product:brand" content={brand} />
     </>
   );

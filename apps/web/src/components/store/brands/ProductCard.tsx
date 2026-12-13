@@ -7,6 +7,8 @@ import { AddButton, CompareToggle } from '../CartButtons';
 import { PlusIcon, Stars } from '../../icons';
 import { PImg } from '../PImg';
 import { StockNote } from '../StockNote';
+import { PriceSoon } from '../PriceSoon';
+import { isPriced } from '@/lib/priced';
 import kinds from '@/lib/image-kinds.json';
 
 // Hover photo follows the same rule as the main one: white-background shots blend into the tile, photos fill it.
@@ -19,14 +21,15 @@ const altKind = (src: string) => (ALT_PHOTO.has(src) ? 'k-photo' : ALT_FLAT.has(
  * Vertical product card used on both brand homes. Same data and actions; each brand's
  * stylesheet gives it its own look (.pc-mruk: bold retail card; .pc-skywood: quiet gallery card).
  */
-export function ProductCard({ p, brand, badge, was, price, perMonth, inCompare }: { p: ProductView; brand: 'mruk' | 'skywood'; badge?: string; was?: number; price?: number; perMonth: string; inCompare?: boolean }) {
+export function ProductCard({ p, brand, badge, was, price, perMonth, inCompare, ask }: { ask?: { whatsapp: string | null | undefined; brandName: string }; p: ProductView; brand: 'mruk' | 'skywood'; badge?: string; was?: number; price?: number; perMonth: string; inCompare?: boolean }) {
+  const priced = isPriced(p);
   const now = price ?? p.price;
   // Flash deals: show the list price struck through and the saving, the same price the cart charges.
   const old = was ?? (p.off > 0 ? p.listPrice : undefined);
   const tag = badge ?? (p.off > 0 ? `−${p.off}%` : undefined);
   return (
     <article className={`pc pc-${brand}`}>
-      <Link href={`/${brand}/p/${p.id}`} className="stretch" aria-label={`${p.name}, ${fmt(now)}`} />
+      <Link href={`/${brand}/p/${p.id}`} className="stretch" aria-label={priced ? `${p.name}, ${fmt(now)}` : p.name} />
       <div className="pc-media">
         {p.images[1] && <img className={`pc-alt ${altKind(p.images[1])}`} src={img(p.images[1], 384)} alt="" loading="lazy" decoding="async" />}
         <PImg src={p.img} alt="" model={p.model} sub={p.sub} size="md" />
@@ -45,8 +48,12 @@ export function ProductCard({ p, brand, badge, was, price, perMonth, inCompare }
             <Stars value={p.rating} size={12} /> {p.rating.toFixed(1)} <span>({p.reviews})</span>
           </span>
         )}
-        <StockNote stock={p.stock} className="pc-stock" />
+        {priced && <StockNote stock={p.stock} className="pc-stock" />}
         <div className="pc-foot">
+          {!priced ? (
+            <PriceSoon whatsapp={ask?.whatsapp} brandName={ask?.brandName ?? ''} p={p} />
+          ) : (
+            <>
           <div>
             <div className="pc-price">
               {fmt(now)}
@@ -55,6 +62,8 @@ export function ProductCard({ p, brand, badge, was, price, perMonth, inCompare }
             {perMonth && <div className="pc-mo">{perMonth.replace('{amount}', fmt(now / MAX_ADVANCE_TERM))}</div>}
           </div>
           {p.stock > 0 && <AddButton brand={brand} id={p.id} name={p.name} className="pc-add" label={<PlusIcon size={18} strokeWidth={1.8} />} />}
+            </>
+          )}
         </div>
       </div>
     </article>

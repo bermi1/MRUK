@@ -9,10 +9,11 @@ import { PayLaterBanner } from '@/components/store/PayLaterBanner';
 import { getT } from '@/server/locale';
 import type { BrandKey } from '@/lib/types';
 import { getCart, getCompareIds } from '@/server/cart';
-import { getBrand, getCategories, getProducts, getShowroomOnly, photoFirst } from '@/server/catalog';
+import { getBrand, getCategories, getCatalogue, getShowroomOnly, photoFirst } from '@/server/catalog';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { fmt, waLink } from '@/lib/format';
 import { brandTitle, breadcrumbLd, graph, itemListLd, pageMeta } from '@/server/seo';
+import { isPriced } from '@/lib/priced';
 import { payLaterOn } from '@/server/paylater';
 
 type SP = Promise<{ sub?: string; sort?: string; view?: string }>;
@@ -20,11 +21,11 @@ type SP = Promise<{ sub?: string; sort?: string; view?: string }>;
 export async function generateMetadata({ params }: { params: Promise<{ brand: string; cat: string }> }): Promise<Metadata> {
   const { brand: key, cat } = (await params) as { brand: BrandKey; cat: string };
   if (cat === 'all') return {};
-  const [brand, cats, products, payLater] = await Promise.all([getBrand(key), getCategories(key), getProducts(key), payLaterOn(key)]);
+  const [brand, cats, products, payLater] = await Promise.all([getBrand(key), getCategories(key), getCatalogue(key), payLaterOn(key)]);
   const c = cats.find((x) => x.id === cat);
   if (!c) notFound();
   const list = products.filter((p) => p.cat === c.id);
-  const from = list.length ? Math.min(...list.map((p) => p.price)) : 0;
+  const from = list.some(isPriced) ? Math.min(...list.filter(isPriced).map((p) => p.price)) : 0;
   const lead = photoFirst(list)[0];
   return pageMeta({
     brand,
@@ -39,7 +40,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const { brand: key, cat: catId } = (await params) as { brand: BrandKey; cat: string };
   if (catId === 'all') permanentRedirect(`/${key}/shop`);
   const sp = await searchParams;
-  const [brand, cats, products, cmp, cart, t, payLater] = await Promise.all([getBrand(key), getCategories(key), getProducts(key), getCompareIds(key), getCart(key), getT(), payLaterOn(key)]);
+  const [brand, cats, products, cmp, cart, t, payLater] = await Promise.all([getBrand(key), getCategories(key), getCatalogue(key), getCompareIds(key), getCart(key), getT(), payLaterOn(key)]);
   const cat = catId === 'all' ? null : cats.find((c) => c.id === catId);
   if (catId !== 'all' && !cat) notFound();
   const sub = sp.sub && (cat?.subs.includes(sp.sub) ?? false) ? sp.sub : 'All';
@@ -50,6 +51,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const subs = (cat?.subs ?? []).filter((s) => inCat.some((p) => p.sub === s));
   let list = inCat.filter((p) => sub === 'All' || p.sub === sub);
   list = sort === 'low' ? [...list].sort((a, b) => a.price - b.price) : sort === 'high' ? [...list].sort((a, b) => b.price - a.price) : photoFirst(list);
+  list = [...list.filter(isPriced), ...list.filter((p) => !isPriced(p))]; // price still to come: always last
   const base = `/${key}/c/${catId}`;
   const q = (patch: Record<string, string>) => {
     const u = new URLSearchParams({ ...(sub !== 'All' ? { sub } : {}), ...(sort !== 'popular' ? { sort } : {}), ...(view !== 'grid' ? { view } : {}), ...patch });
@@ -135,13 +137,13 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       {view === 'grid' ? (
         <div className="grid-5" style={{ marginTop: 20 }}>
           {list.map((p) => (
-            <ProductTile key={p.id} p={p} brand={key} inCompare={cmp.includes(p.id)} months={cart.months} payLater={payLater} />
+            <ProductTile key={p.id} p={p} brand={key} inCompare={cmp.includes(p.id)} months={cart.months} payLater={payLater} ask={{ whatsapp: brand.whatsapp, brandName: brand.name }} />
           ))}
         </div>
       ) : (
         <div className="grid-2" style={{ marginTop: 20 }}>
           {list.map((p) => (
-            <ProductRow key={p.id} p={p} brand={key} inCompare={cmp.includes(p.id)} months={cart.months} payLater={payLater} />
+            <ProductRow key={p.id} p={p} brand={key} inCompare={cmp.includes(p.id)} months={cart.months} payLater={payLater} ask={{ whatsapp: brand.whatsapp, brandName: brand.name }} />
           ))}
         </div>
       )}
@@ -155,7 +157,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
                   {p.name}
                   <span className="also-model">{p.model}</span>
                 </span>
-                <span className="also-price">{fmt(p.price)}</span>
+                {isPriced(p) && <span className="also-price">{fmt(p.price)}</span>}
                 {brand.whatsapp && (
                   <a className="also-wa" href={waLink(brand.whatsapp, `Hello ${brand.name}, I would like to ask about the ${p.name} (${p.model}).`)} target="_blank" rel="noopener noreferrer">
                     {t('enquireWhatsApp')}

@@ -72,7 +72,7 @@ export async function placeMiniOrderAction(input: unknown): Promise<ActionResult
     if (!(await integrations.bank.verifyPin(customer.customerRef, d.pin))) throw new CheckoutError('Incorrect PIN. Please try again.', 'pin');
 
     // Re-check the pre-approved limit and affordability on the server (never trust the client).
-    const product = await prisma.product.findFirst({ where: { id: d.productId, brandKey: d.brand, hidden: false } });
+    const product = await prisma.product.findFirst({ where: { id: d.productId, brandKey: d.brand, hidden: false, price: { gt: 0 } } });
     if (!product) throw new CheckoutError('This product is no longer available');
     const unit = salePrice(product.price, (await flashDiscounts(d.brand))(product.id)); // flash deal, as shown in the mini app
     const total = unit + deliveryFee(d.region, unit);

@@ -1581,3 +1581,21 @@ textarea.input { resize: vertical; }
   .ck-opts li { padding: 6px 0; }
   .ck-opt-t small { font-size: 11.5px; }
 }
+
+/* Price coming soon: photographed products without a price yet (see lib/priced.ts). Calm, intentional, brand-tinted. */
+.psoon { --psoon-c: var(--mu-sky-d, #0071a8); --psoon-bg: rgba(0, 152, 218, 0.08); --psoon-line: rgba(0, 113, 168, 0.28); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; position: relative; z-index: 2; }
+[data-brand='skywood'] .psoon { --psoon-c: var(--sw-bronze, #8a6a3d); --psoon-bg: rgba(138, 106, 61, 0.09); --psoon-line: rgba(138, 106, 61, 0.35); }
+.psoon-label { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; color: var(--psoon-c); background: var(--psoon-bg); border: 1px solid var(--psoon-line); border-radius: 999px; padding: 5px 12px; }
+.psoon-label::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--psoon-c); }
+.psoon-ask { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--psoon-c); color: var(--psoon-c); background: transparent; font-size: 13.5px; font-weight: 600; text-decoration: none; }
+a.psoon-ask:hover { background: var(--psoon-c); color: #fff; }
+.psoon-ask-static { border-style: dashed; cursor: default; }
+.psoon-note { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted2, #5b6070); max-width: 46ch; }
+.psoon-pdp { margin-top: 18px; padding: 20px 22px; gap: 12px; border-radius: 18px; background: var(--psoon-bg); border: 1px solid var(--psoon-line); }
+.psoon-pdp .psoon-label { background: transparent; border: 0; padding: 0; font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
+.psoon-pdp .psoon-ask { min-height: 48px; padding: 0 22px; background: var(--psoon-c); color: #fff; }
+.psoon-pdp a.psoon-ask:hover { filter: brightness(1.1); }
+.psoon-pdp .psoon-ask-static { background: transparent; color: var(--psoon-c); }
+.ptile .psoon-label { background: rgba(255, 255, 255, 0.92); }
+.ptile .psoon-ask { background: rgba(255, 255, 255, 0.92); }
+.psoon-row { align-items: flex-end; }

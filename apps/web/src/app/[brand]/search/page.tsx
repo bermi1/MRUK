@@ -3,8 +3,9 @@ import { ProductTile } from '@/components/store/ProductTile';
 import type { BrandKey } from '@/lib/types';
 import { getCompareIds } from '@/server/cart';
 import Link from 'next/link';
-import { getBrand, getCategories, getProducts, photoFirst, searchProducts } from '@/server/catalog';
+import { getBrand, getCategories, getCatalogue, photoFirst, searchProducts } from '@/server/catalog';
 import { getT } from '@/server/locale';
+import { isPriced } from '@/lib/priced';
 import { payLaterOn } from '@/server/paylater';
 import { SearchIcon } from '@/components/icons';
 
@@ -13,10 +14,10 @@ export const metadata: Metadata = { title: 'Search', robots: { index: false, fol
 export default async function SearchPage({ params, searchParams }: { params: Promise<{ brand: string }>; searchParams: Promise<{ q?: string }> }) {
   const { brand: key } = (await params) as { brand: BrandKey };
   const q = ((await searchParams).q ?? '').slice(0, 80);
-  const [brand, products, cmp, cats, t, payLater] = await Promise.all([getBrand(key), getProducts(key), getCompareIds(key), getCategories(key), getT(), payLaterOn(key)]);
+  const [brand, products, cmp, cats, t, payLater] = await Promise.all([getBrand(key), getCatalogue(key), getCompareIds(key), getCategories(key), getT(), payLaterOn(key)]);
   const results = q ? searchProducts(products, q) : [];
   const none = !!q && results.length === 0;
-  const popular = none || !q ? photoFirst(products).slice(0, 5) : [];
+  const popular = none || !q ? photoFirst(products.filter(isPriced)).slice(0, 5) : [];
   return (
     <div className="wrap page-top">
       <form role="search" action={`/${key}/search`} className="hdr-search" style={{ maxWidth: 640 }}>
@@ -48,7 +49,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
       )}
       <div className="grid-5" style={{ marginTop: 20 }}>
         {(results.length ? results : popular).map((p) => (
-          <ProductTile key={p.id} p={p} brand={key} inCompare={cmp.includes(p.id)} payLater={payLater} />
+          <ProductTile key={p.id} p={p} brand={key} inCompare={cmp.includes(p.id)} payLater={payLater} ask={{ whatsapp: brand.whatsapp, brandName: brand.name }} />
         ))}
       </div>
     </div>
