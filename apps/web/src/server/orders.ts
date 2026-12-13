@@ -2,7 +2,7 @@ import 'server-only';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { decrypt, encrypt, prisma, sha256, type Prisma } from '@bt/db';
-import { isListable, LISTABLE } from './listable';
+import { isListable, LISTABLE_PRICED as LISTABLE } from './listable';
 import {
   assertAdvanceTransition,
   assertOrderTransition,

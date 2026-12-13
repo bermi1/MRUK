@@ -3,7 +3,8 @@ import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { revalidateTag, unstable_cache } from 'next/cache';
 import { prisma } from '@bt/db';
-import { LISTABLE, isListable } from './listable';
+import { LISTABLE, LISTABLE_PRICED, isListable } from './listable';
+import { isPriced } from '@/lib/priced';
 import { bundlePrice, salePrice, type CompareFacts } from '@bt/core';
 import { SOCIAL_KEYS } from '@/lib/types';
 import type { AboutView, BrandKey, BrandView, CategoryView, CmsView, HeroSlide, ProductView, SocialLinks } from '@/lib/types';
@@ -119,7 +120,7 @@ export async function getShowroomOnly(brand: BrandKey, cat: string) {
  */
 export async function getProductsLive(brand: BrandKey, ids: string[]): Promise<{ view: ProductView; updatedAt: Date }[]> {
   const [rows, promos] = await Promise.all([
-    prisma.product.findMany({ where: { id: { in: ids }, brandKey: brand, ...LISTABLE }, include: { category: true } }),
+    prisma.product.findMany({ where: { id: { in: ids }, brandKey: brand, ...LISTABLE_PRICED }, include: { category: true } }),
     loadFlashPromos(brand),
   ]);
   const deals = liveDeals(promos);
@@ -145,14 +146,20 @@ function liveDeals(promos: { productId: string | null; percent: number; endsAt: 
  * here, once, so cards, search, compare, the AI and the cart all agree (the cart applies
  * the same rule from the database at checkout).
  */
-export const getProducts = cache(async (brand: BrandKey): Promise<ProductView[]> => {
+const withDeals = async (brand: BrandKey): Promise<ProductView[]> => {
   const [ps, promos] = await Promise.all([loadProducts(brand), loadFlashPromos(brand)]);
   const deals = liveDeals(promos);
   return ps.map((p) => {
-    const off = deals.get(p.id) ?? 0;
+    const off = isPriced(p) ? deals.get(p.id) ?? 0 : 0;
     return off ? { ...p, off, listPrice: p.price, price: salePrice(p.price, off) } : p;
   });
-});
+};
+
+/** Priced products only (deals, bundles, best sellers, cart suggestions, compare, AI, Pay Later, feeds). */
+export const getProducts = cache(async (brand: BrandKey): Promise<ProductView[]> => (await withDeals(brand)).filter(isPriced));
+
+/** Everything the store shows, including photographed products whose price is still to come (grids, search, product page, sitemap). */
+export const getCatalogue = cache(async (brand: BrandKey): Promise<ProductView[]> => withDeals(brand));
 
 export const getAllProducts = cache(async (): Promise<ProductView[]> => {
   const [a, b] = await Promise.all([getProducts('mruk'), getProducts('skywood')]);
@@ -165,7 +172,7 @@ export const getAllProducts = cache(async (): Promise<ProductView[]> => {
  * other brand's deployment whose cache an admin action cannot clear.
  */
 export const getProduct = cache(async (brand: BrandKey, id: string): Promise<ProductView> => {
-  const p = (await getProducts(brand)).find((x) => x.id === id);
+  const p = (await getCatalogue(brand)).find((x) => x.id === id);
   if (!p) notFound();
   const live = await prisma.product.findFirst({ where: { id, brandKey: brand }, select: { stock: true, hidden: true } });
   if (!live || live.hidden) notFound();

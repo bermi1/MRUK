@@ -1,7 +1,7 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { prisma, type Prisma } from '@bt/db';
-import { LISTABLE } from './listable';
+import { LISTABLE_PRICED as LISTABLE } from './listable';
 import { COMPARE_MAX, checkDiscount, isAdvanceTerm, isRegion, priceCart, salePrice } from '@bt/core';
 import type { BrandKey, CartView } from '@/lib/types';
 import { env } from './env';

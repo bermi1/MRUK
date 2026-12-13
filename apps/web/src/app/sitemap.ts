@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { absUrl, publicUrl, siteBrands, storeBrand } from '@/lib/site';
-import { getCategories, getProducts } from '@/server/catalog';
+import { getCategories, getCatalogue as getProducts } from '@/server/catalog';
 import { env } from '@/server/env';
 import { payLaterOn } from '@/server/paylater';
 

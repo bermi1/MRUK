@@ -1,4 +1,5 @@
 import 'server-only';
+import { isPriced } from '@/lib/priced';
 import type { Metadata } from 'next';
 import { fmt } from '@/lib/format';
 import { absUrl, productLabel, publicUrl } from '@/lib/site';
@@ -86,6 +87,7 @@ export function productTitle(p: ProductView, brandName: string): string {
 export function productDescription(p: ProductView, brandName: string, payLater: boolean): string {
   const feat = p.features.slice(0, 2).join(', ');
   const stock = p.stock > 0 ? '' : ' Currently out of stock.';
+  if (!isPriced(p)) return clip(`${brandName} ${productLabel(p)}${feat ? `: ${feat}` : ''}. Price coming soon: ask us on WhatsApp. Delivery across Tanzania.`, DESC_MAX);
   return clip(`${brandName} ${productLabel(p)}${feat ? `: ${feat}` : ''}. ${fmt(p.price)}${payLater ? ' or pay monthly with Pay Later' : ''}. Delivery across Tanzania.${stock}`, DESC_MAX);
 }
 
@@ -186,7 +188,8 @@ export function productLd(brand: BrandView, p: ProductView, deal?: { price: numb
     description: [`${productLabel(p)}.`, p.features.length ? `${p.features.join(', ')}.` : ''].join(' ').trim(),
     additionalProperty: p.features.length ? p.features.map((f) => ({ '@type': 'PropertyValue', name: 'Feature', value: f })) : undefined,
     // No aggregateRating/review: the catalogue has no genuine customer reviews yet (never invent them).
-    offers: {
+    // No price yet: no Offer at all (never a 0 price).
+    offers: !isPriced(p) ? undefined : {
       '@type': 'Offer',
       url,
       price: String(Math.round(price)),
