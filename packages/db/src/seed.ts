@@ -433,6 +433,7 @@ async function syncTokens() {
   await syncPriceFeed();
   await syncDescriptionFeed();
   await syncPriceOnRequest();
+  await syncPriceUpdate();
 }
 
 /**
@@ -459,6 +460,50 @@ async function syncPriceOnRequest() {
   const value = { version: POR_VERSION, at: new Date().toISOString(), visible: counts };
   await prisma.setting.upsert({ where: { key: POR_KEY }, update: { value }, create: { key: POR_KEY, value } });
   console.log(`Price-on-request ${POR_VERSION}: ${JSON.stringify(counts)} product(s) published with a photo and no price yet.`);
+}
+
+/**
+ * One-time price update from the client's returned price-request sheet (data/retail-prices-2026-update-1.json, RETAIL only).
+ * Sets the price on products that still have none (never overwrites a price staff entered), publishes them with stock 10 when
+ * they have no stock, and hides the models the client marked discontinued or duplicate. Audited; runs once per version.
+ */
+const PRICE_UPDATE_KEY = 'priceUpdate.version';
+interface PriceUpdate { version: string; rows: { brandKey: string; productId: string; model: string; retailPrice: number }[]; hide: { brandKey: string; productId: string; model: string; reason: string }[] }
+async function syncPriceUpdate() {
+  const feed = JSON.parse(readFileSync(resolve(here, '../data/retail-prices-2026-update-1.json'), 'utf8')) as PriceUpdate;
+  const done = await prisma.setting.findUnique({ where: { key: PRICE_UPDATE_KEY } });
+  if ((done?.value as { version?: string } | null)?.version === feed.version) {
+    console.log(`Price update ${feed.version} already applied.`);
+    return;
+  }
+  let priced = 0, kept = 0, missing = 0, hidden = 0;
+  for (const row of feed.rows) {
+    const p = await prisma.product.findUnique({ where: { id: row.productId } });
+    if (!p || p.brandKey !== row.brandKey) { missing++; continue; }
+    // No text at all keeps a product off the store: give it one factual line from its own name and model (no invented specs).
+    const brandName = row.brandKey === 'mruk' ? 'Mr UK' : 'Skywood';
+    const noText = !p.description.trim() && !p.features.some((f) => f.trim());
+    const description = `${p.name.replace(/\s*\((model )?to confirm\)|\s*\(new model, to confirm\)/gi, '')} from ${brandName} (${p.model}). Ask us on WhatsApp or visit a showroom for full specifications.`;
+    if (p.price > 0) {
+      kept++;
+      if (noText) { await prisma.product.update({ where: { id: p.id }, data: { description } }); await prisma.auditLog.create({ data: { actor: 'system:price-update', action: 'catalogue.price-update.description', entity: 'Product', entityId: p.id, diff: { version: feed.version, description: { from: '', to: description } } } }); }
+      continue;
+    }
+    const data = { price: row.retailPrice, hidden: false, ...(p.stock > 0 ? {} : { stock: 10 }), ...(noText ? { description } : {}) };
+    await prisma.product.update({ where: { id: p.id }, data });
+    await prisma.auditLog.create({ data: { actor: 'system:price-update', action: 'catalogue.price-update', entity: 'Product', entityId: p.id, diff: { version: feed.version, price: { from: p.price, to: row.retailPrice }, stock: { from: p.stock, to: data.stock ?? p.stock }, hidden: { from: p.hidden, to: false } } } });
+    priced++;
+  }
+  for (const h of feed.hide) {
+    const p = await prisma.product.findUnique({ where: { id: h.productId } });
+    if (!p || p.brandKey !== h.brandKey || p.hidden) continue;
+    await prisma.product.update({ where: { id: p.id }, data: { hidden: true } });
+    await prisma.auditLog.create({ data: { actor: 'system:price-update', action: 'catalogue.price-update.hide', entity: 'Product', entityId: p.id, diff: { version: feed.version, reason: h.reason, hidden: { from: false, to: true } } } });
+    hidden++;
+  }
+  const value = { version: feed.version, at: new Date().toISOString(), priced, kept, missing, hidden };
+  await prisma.setting.upsert({ where: { key: PRICE_UPDATE_KEY }, update: { value }, create: { key: PRICE_UPDATE_KEY, value } });
+  console.log(`Price update ${feed.version}: ${priced} priced and published, ${kept} already priced (kept), ${missing} not found, ${hidden} hidden (discontinued or duplicate).`);
 }
 
 async function main() {

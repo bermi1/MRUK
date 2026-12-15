@@ -1,0 +1,572 @@
+{
+ "version": "retail-2026-update-1",
+ "source": "Client price request returned 15 Dec 2026 (RETAIL only)",
+ "rows": [
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-chest-freezer-100",
+   "model": "Chest Freezer 100",
+   "retailPrice": 680000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-chest-freezer-125",
+   "model": "Chest Freezer 125",
+   "retailPrice": 790000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-chest-freezer-75",
+   "model": "Chest Freezer 75",
+   "retailPrice": 590000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-double-lid-chest-freezer",
+   "model": "Double-Lid Chest Freezer",
+   "retailPrice": 1730000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-showcase-chest-freezer-big",
+   "model": "Showcase Chest Freezer Big",
+   "retailPrice": 1630000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-showcase-chest-freezer-small",
+   "model": "Showcase Chest Freezer Small",
+   "retailPrice": 1140000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-dsc01525",
+   "model": "DSC01525",
+   "retailPrice": 600000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-showcase-fridge",
+   "model": "UK Showcase Fridge",
+   "retailPrice": 1300000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-f103-wd",
+   "model": "UK-F103 WD",
+   "retailPrice": 770000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-f215",
+   "model": "UK-F215",
+   "retailPrice": 1890000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-f42",
+   "model": "UK-F42",
+   "retailPrice": 410000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-f43",
+   "model": "UK-F43",
+   "retailPrice": 450000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-f56",
+   "model": "UK-F56",
+   "retailPrice": 560000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-f57",
+   "model": "UK-F57",
+   "retailPrice": 600000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-f93",
+   "model": "UK-F93",
+   "retailPrice": 700000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-rgb-system",
+   "model": "UK RGB System",
+   "retailPrice": 240000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-sb234",
+   "model": "UK-SB234",
+   "retailPrice": 80000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-sb243",
+   "model": "UK-SB243",
+   "retailPrice": 80000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-t19",
+   "model": "UK-T19",
+   "retailPrice": 220000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-t21",
+   "model": "UK-T21",
+   "retailPrice": 240000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-t22",
+   "model": "UK-T22",
+   "retailPrice": 230000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-43p9",
+   "model": "UK 43P9",
+   "retailPrice": 460000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-55-new",
+   "model": "UK 55 New",
+   "retailPrice": 860000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-blender-3-in-1",
+   "model": "Blender 3-in-1",
+   "retailPrice": 80000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-blender-stainless",
+   "model": "Blender Stainless",
+   "retailPrice": 80000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-l500",
+   "model": "L500",
+   "retailPrice": 490000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-6500q",
+   "model": "UK-6500Q",
+   "retailPrice": 2860000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-hose-pipe",
+   "model": "Hose Pipe",
+   "retailPrice": 150000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-submersible-pump-yellow",
+   "model": "Submersible Pump Yellow",
+   "retailPrice": 700000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-0-37-f",
+   "model": "UK 0.37 F",
+   "retailPrice": 270000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-1-1-f",
+   "model": "UK 1.1 F",
+   "retailPrice": 310000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-wm-10kg",
+   "model": "UK-WM 10kg",
+   "retailPrice": 600000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-wm-14kg",
+   "model": "UK-WM 14kg",
+   "retailPrice": 690000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-wm-16kg",
+   "model": "UK-WM 16kg",
+   "retailPrice": 770000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-wm-6-5kg",
+   "model": "UK-WM 6.5kg",
+   "retailPrice": 440000
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-wm-8kg",
+   "model": "UK-WM 8kg",
+   "retailPrice": 550000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk2023-b01",
+   "model": "SK2023-B01",
+   "retailPrice": 280000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk2023-b02",
+   "model": "SK2023-B02",
+   "retailPrice": 280000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk2025-b03",
+   "model": "SK2025-B03",
+   "retailPrice": 280000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk2025-b05",
+   "model": "SK2025-B05",
+   "retailPrice": 230000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk2025-b07",
+   "model": "SK2025-B07",
+   "retailPrice": 300000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk2023-s04",
+   "model": "SK2023-S04",
+   "retailPrice": 150000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk2023-s05",
+   "model": "SK2023-S05",
+   "retailPrice": 170000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-10-8",
+   "model": "SKY-10-8",
+   "retailPrice": 600000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sky-43-9wd",
+   "model": "SKY-43-9WD",
+   "retailPrice": 1950000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-nk-j220b",
+   "model": "NK-J220B",
+   "retailPrice": 250000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk-g01",
+   "model": "SK-G01",
+   "retailPrice": 340000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk-g02",
+   "model": "SK-G02",
+   "retailPrice": 390000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk-g03",
+   "model": "SK-G03",
+   "retailPrice": 390000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk-g04",
+   "model": "SK-G04",
+   "retailPrice": 490000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-bimwo-ski25n",
+   "model": "BIMWO-SKI25N",
+   "retailPrice": 560000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-bimwo-skq25n-e8i",
+   "model": "BIMWO-SKQ25N-E8I",
+   "retailPrice": 490000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-skm20-e70",
+   "model": "SKM20-E70",
+   "retailPrice": 180000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-skm23-e80",
+   "model": "SKM23-E80",
+   "retailPrice": 270000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-r-02",
+   "model": "R-02",
+   "retailPrice": 780000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk5031geb",
+   "model": "SK5031GEB",
+   "retailPrice": 480000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk5031ges",
+   "model": "SK5031GES",
+   "retailPrice": 480000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-sk6031geb",
+   "model": "SK6031GEB",
+   "retailPrice": 690000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-lc31t",
+   "model": "LC31T",
+   "retailPrice": 390000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-lc32f",
+   "model": "LC32F",
+   "retailPrice": 440000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-lc37f",
+   "model": "LC37F",
+   "retailPrice": 440000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-lc38-silver",
+   "model": "LC38 SILVER",
+   "retailPrice": 290000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-lc38-white",
+   "model": "LC38 WHITE",
+   "retailPrice": 290000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-lc38t",
+   "model": "LC38T",
+   "retailPrice": 370000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-lcd31f",
+   "model": "LCD31F",
+   "retailPrice": 590000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-ctf4202tr-l",
+   "model": "CTF4202TR-L",
+   "retailPrice": 280000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-csdc-09k",
+   "model": "CSDC-09K",
+   "retailPrice": 870000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-csdc-24k",
+   "model": "CSDC-24K",
+   "retailPrice": 1660000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-csc-18k",
+   "model": "CSC-18K",
+   "retailPrice": 1170000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-csc-24k",
+   "model": "CSC-24K",
+   "retailPrice": 1560000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-xqg100-1458dph",
+   "model": "XQG100-1458DPH",
+   "retailPrice": 1370000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-xqb120-1729a",
+   "model": "XQB120-1729A",
+   "retailPrice": 1140000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-xqb60-1729a",
+   "model": "XQB60-1729A",
+   "retailPrice": 850000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-uk-r01",
+   "model": "R01",
+   "retailPrice": 560000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-uk-r02",
+   "model": "R02",
+   "retailPrice": 780000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-uk-r03",
+   "model": "R03",
+   "retailPrice": 520000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-uk-r04",
+   "model": "R04",
+   "retailPrice": 530000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-uk-r05",
+   "model": "R05",
+   "retailPrice": 490000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-uk-r07-600mm",
+   "model": "R07 600MM",
+   "retailPrice": 320000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-uk-r07-800mm",
+   "model": "R07 800MM",
+   "retailPrice": 350000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-uk-r08-600mm",
+   "model": "R08 600MM",
+   "retailPrice": 350000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-uk-r08-800mm",
+   "model": "R08 800MM",
+   "retailPrice": 380000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-uk-r09",
+   "model": "R09",
+   "retailPrice": 310000
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-lce089l",
+   "model": "LCE089L TEA BAR",
+   "retailPrice": 590000
+  }
+ ],
+ "hide": [
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-s16",
+   "model": "UK-S16",
+   "reason": "Discontinued (client: no longer in stock)"
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-t08",
+   "model": "UK-T08",
+   "reason": "Discontinued (client: no longer in stock)"
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-t18",
+   "model": "UK-T18",
+   "reason": "Discontinued (client: no longer in stock)"
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-tv-20210129",
+   "model": "TV 20210129",
+   "reason": "Discontinued (client: no longer in stock)"
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-tv-525d8181",
+   "model": "TV 525D8181",
+   "reason": "Discontinued (client: no longer in stock)"
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-uk-40",
+   "model": "UK 40",
+   "reason": "Discontinued (client: no longer in stock)"
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-twin-tub-525d8129",
+   "model": "Twin Tub 525D8129",
+   "reason": "Discontinued (client: no longer in stock)"
+  },
+  {
+   "brandKey": "mruk",
+   "productId": "mruk-ac-9000-btu",
+   "model": "AC 9000 BTU",
+   "reason": "Discontinued (client: no longer in stock)"
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-r-02s",
+   "model": "R-02S",
+   "reason": "Duplicate listing (client: same item as above)"
+  },
+  {
+   "brandKey": "skywood",
+   "productId": "skywood-tea-bar",
+   "model": "TEA BAR",
+   "reason": "Duplicate listing (client: same item as above)"
+  }
+ ]
+}

@@ -12,7 +12,7 @@ const picks: Record<string, { id: string; model: string; images: number }> = {};
 
 test.beforeAll(async () => {
   for (const brand of BRANDS) {
-    const all = await db.product.findMany({ where: { brandKey: brand, hidden: false, stock: { gt: 0 } }, select: { id: true, model: true, images: true } });
+    const all = await db.product.findMany({ where: { brandKey: brand, hidden: false, stock: { gt: 0 }, price: { gt: 0 }, OR: [{ description: { not: '' } }, { features: { isEmpty: false } }] }, select: { id: true, model: true, images: true } });
     const best = all.filter((p) => p.images.length > 0).sort((a, b) => b.images.length - a.images.length)[0]!;
     picks[brand] = { id: best.id, model: best.model, images: best.images.length };
   }
