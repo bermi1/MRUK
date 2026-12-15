@@ -39,6 +39,9 @@ const config: NextConfig = {
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
         ],
       },
+      // Older browsers and scanners: same rule as CSP frame-ancestors 'self'. The Azania mini app is left out because
+      // it can be framed by the bank's app (its CSP frame-ancestors is set per request in middleware).
+      { source: '/((?!azania).*)', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }, { key: 'Service-Worker-Allowed', value: '/' }] },
     ];
   },
