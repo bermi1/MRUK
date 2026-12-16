@@ -29,10 +29,18 @@ async function shoot(page: Page, name: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
+// One low-stock product per brand, so brand-scoped staff (a Mr UK storekeeper, a Skywood catalogue user) each get a task.
+const LOW = [
+  { id: 'skywood-tf1302', brand: 'skywood', model: 'TF1302' },
+  { id: 'mruk-uk-50', brand: 'mruk', model: 'UK 50' },
+] as const;
+
 test.afterAll(async () => {
   const c = new PrismaClient({ datasources: { db: { url: DB_URL } } });
-  await c.product.update({ where: { id: 'skywood-tf1302' }, data: { stock: 10 } });
-  await c.staffTask.deleteMany({ where: { entityId: 'skywood-tf1302', kind: { in: ['stock.reorder', 'stock.review'] } } });
+  for (const p of LOW) {
+    await c.product.update({ where: { id: p.id }, data: { stock: 10 } });
+    await c.staffTask.deleteMany({ where: { entityId: p.id, kind: { in: ['stock.reorder', 'stock.review'] } } });
+  }
   await c.$disconnect();
 });
 
@@ -46,12 +54,14 @@ const ALL_WIDGETS = ['dash-overview', 'dash-teams', 'dash-finance-revenue', 'das
 
 for (const r of ROLES) {
   test(`${r.who} sees their own dashboard, tasks first, and no figures they lack permission for`, async ({ page }) => {
-    // Every product starts at stock 10 (retail price import), so there is no seeded low-stock task: open one here for a Skywood product.
+    // Every product starts at stock 10 (retail price import), so there is no seeded low-stock task: open one per brand here.
     const c = new PrismaClient({ datasources: { db: { url: DB_URL } } });
-    await c.product.update({ where: { id: 'skywood-tf1302' }, data: { stock: 2 } });
-    for (const spec of routeEvent({ type: 'stock.level', brand: 'skywood', productId: 'skywood-tf1302', model: 'TF1302', stock: 2, hidden: false }).open) {
-      if (await c.staffTask.findFirst({ where: { key: spec.key, status: 'open' } })) continue;
-      await c.staffTask.create({ data: { kind: spec.kind, category: spec.category, title: spec.title, detail: spec.detail, roleId: spec.role, brandKey: spec.brand, entity: spec.entity, entityId: spec.entityId, href: spec.href, priority: spec.priority, key: spec.key } });
+    for (const p of LOW) {
+      await c.product.update({ where: { id: p.id }, data: { stock: 2 } });
+      for (const spec of routeEvent({ type: 'stock.level', brand: p.brand, productId: p.id, model: p.model, stock: 2, hidden: false }).open) {
+        if (await c.staffTask.findFirst({ where: { key: spec.key, status: 'open' } })) continue;
+        await c.staffTask.create({ data: { kind: spec.kind, category: spec.category, title: spec.title, detail: spec.detail, roleId: spec.role, brandKey: spec.brand, entity: spec.entity, entityId: spec.entityId, href: spec.href, priority: spec.priority, key: spec.key } });
+      }
     }
     await c.$disconnect();
     await signIn(page, r.email);
