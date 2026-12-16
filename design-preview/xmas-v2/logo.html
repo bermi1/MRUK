@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas edition lockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --serif: "Fraunces", Georgia, serif; --sans: "Manrope", system-ui, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #ecebe7; font-family: var(--sans); color: #2a2a2a; padding: 56px 64px 64px; width: 1440px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 32px; }
+  header h1 { font: 300 32px var(--serif); letter-spacing: -.01em; }
+  header h1 em { font-style: italic; }
+  header p { font: 500 12px var(--sans); letter-spacing: .18em; text-transform: uppercase; color: #5a5a5a; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .panel { position: relative; height: 320px; border-radius: 4px; display: grid; place-items: center; overflow: hidden; }
+  .panel .tag { position: absolute; left: 24px; bottom: 20px; font: 500 11px var(--sans); letter-spacing: .16em; text-transform: uppercase; }
+
+  /* themes */
+  .mruk-light { background: #f8f6f1; --ink: #1d2366; --gold: #a97b2c; --sub: #7a5a22; --line: rgba(29,35,102,.25); }
+  .mruk-dark  { background: radial-gradient(70% 90% at 30% 50%, #2a3289, #1d2366 55%, #131848); --ink: #fff; --gold: #ecc77a; --sub: #f6dca3; --line: rgba(236,199,122,.5); }
+  .sky-light  { background: #f6f1e7; --ink: #1c1915; --gold: #8f6d3a; --sub: #6e5328; --line: rgba(28,25,21,.25); }
+  .sky-dark   { background: radial-gradient(70% 90% at 30% 50%, #2c261e, #211d18 55%, #141210); --ink: #f4eee3; --gold: #c9a96e; --sub: #e2c891; --line: rgba(201,169,110,.5); }
+  .mruk-light .tag, .sky-light .tag { color: #6b6b6b; }
+  .mruk-dark .tag, .sky-dark .tag { color: rgba(255,255,255,.6); }
+
+  .lockup { display: flex; align-items: center; gap: 28px; }
+  .logo-wrap { position: relative; display: grid; place-items: center; }
+  /* seasonal treatment AROUND the logo (dark only): a soft warm glow, never on the logo itself */
+  .mruk-dark .logo-wrap::before, .sky-dark .logo-wrap::before {
+    content: ""; position: absolute; inset: -60px -70px; z-index: 0; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(236,199,122,.16), rgba(0,0,0,0)); }
+  .logo-wrap img { position: relative; z-index: 1; display: block; }
+  .div { width: 1px; height: 76px; background: var(--line); }
+  .mark { display: flex; align-items: center; gap: 14px; color: var(--ink); }
+  .mark svg { color: var(--gold); flex: none; }
+  .mark b { display: block; font: italic 300 30px/1.05 var(--serif); letter-spacing: -.005em; }
+  .mark small { display: flex; align-items: center; gap: 8px; font: 600 11px/1.4 var(--sans); letter-spacing: .26em; text-transform: uppercase; color: var(--sub); margin-top: 6px; }
+
+  .spec { margin-top: 24px; display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 24px; }
+  .spec > div { background: #f8f6f1; border-radius: 4px; padding: 24px 28px; min-height: 150px; }
+  .spec h2 { font: 500 11px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: #6b6b6b; margin-bottom: 16px; }
+  .motifs { display: flex; align-items: flex-end; gap: 28px; color: #a97b2c; }
+  .type1 { font: 300 44px/1 var(--serif); color: #1d2366; }
+  .type1 em { font-style: italic; }
+  .type2 { font: 400 15px/1.6 var(--sans); color: #333; margin-top: 8px; }
+  .sw { display: flex; gap: 10px; }
+  .sw i { width: 44px; height: 44px; border-radius: 50%; display: block; border: 1px solid rgba(0,0,0,.08); }
+  .sw-row { display: grid; gap: 12px; }
+  .sw-row span { font: 500 11px var(--sans); color: #6b6b6b; letter-spacing: .06em; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="glyph" viewBox="0 0 28 38">
+    <path d="M3.5 37.5V14.5a10.5 10.5 0 0 1 21 0v23" fill="none" stroke="currentColor" stroke-width="1.1"/>
+    <path fill="currentColor" transform="translate(14 17) scale(.42)" d="M0-12C.55-3.2 1.1-1.1 8.5 0 1.1 1.1.55 3.2 0 12-.55 3.2-1.1 1.1-8.5 0-1.1-1.1-.55-3.2 0-12Z"/>
+  </symbol>
+</svg>
+
+<header>
+  <h1>Raha <em>Nyumbani</em> · Christmas edition lockups</h1>
+  <p>Original logos untouched · motif: the doorway of light</p>
+</header>
+
+<div class="grid">
+  <div class="panel mruk-light">
+    <div class="lockup">
+      <div class="logo-wrap"><img src="assets/mruk.png" alt="Mr UK" style="height:96px"></div>
+      <span class="div"></span>
+      <div class="mark"><svg width="32" height="44"><use href="#glyph"/></svg><div><b>Raha Nyumbani</b><small>Christmas 2026</small></div></div>
+    </div>
+    <span class="tag">Mr UK · on light</span>
+  </div>
+  <div class="panel mruk-dark">
+    <div class="lockup">
+      <div class="logo-wrap"><img src="assets/mruk-white.png" alt="Mr UK" style="height:96px"></div>
+      <span class="div"></span>
+      <div class="mark"><svg width="32" height="44"><use href="#glyph"/></svg><div><b>Raha Nyumbani</b><small>Christmas 2026</small></div></div>
+    </div>
+    <span class="tag">Mr UK · on navy</span>
+  </div>
+  <div class="panel sky-light">
+    <div class="lockup">
+      <div class="logo-wrap"><img src="assets/skywood.png" alt="Skywood" style="height:60px"></div>
+      <span class="div"></span>
+      <div class="mark"><svg width="32" height="44"><use href="#glyph"/></svg><div><b>Raha Nyumbani</b><small>Christmas 2026</small></div></div>
+    </div>
+    <span class="tag">Skywood · on ivory</span>
+  </div>
+  <div class="panel sky-dark">
+    <div class="lockup">
+      <div class="logo-wrap"><img src="assets/skywood-white.png" alt="Skywood" style="height:60px"></div>
+      <span class="div"></span>
+      <div class="mark"><svg width="32" height="44"><use href="#glyph"/></svg><div><b>Raha Nyumbani</b><small>Christmas 2026</small></div></div>
+    </div>
+    <span class="tag">Skywood · on espresso</span>
+  </div>
+</div>
+
+<div class="spec">
+  <div>
+    <h2>Motif · doorway of light with a star</h2>
+    <div class="motifs">
+      <svg width="64" height="87"><use href="#glyph"/></svg>
+      <svg width="40" height="54"><use href="#glyph"/></svg>
+      <svg width="22" height="30"><use href="#glyph"/></svg>
+      <svg width="14" height="19"><use href="#glyph"/></svg>
+    </div>
+  </div>
+  <div>
+    <h2>Type · Fraunces Light + Manrope</h2>
+    <div class="type1">Raha <em>Nyumbani</em></div>
+    <p class="type2">Christmas comfort for the whole family.</p>
+  </div>
+  <div>
+    <h2>Colour</h2>
+    <div class="sw-row">
+      <div class="sw"><i style="background:#1d2366"></i><i style="background:#ecc77a"></i><i style="background:#f8f6f1"></i></div>
+      <span>Mr UK · navy #1d2366 · warm gold #ecc77a · ivory</span>
+      <div class="sw"><i style="background:#1c1915"></i><i style="background:#211d18"></i><i style="background:#c9a96e"></i><i style="background:#e2c891"></i></div>
+      <span>Skywood · ink · espresso · champagne #c9a96e · gold-hi #e2c891</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

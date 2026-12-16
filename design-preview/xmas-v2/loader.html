@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raha Nyumbani loader</title>
+<!-- Loader uses system fonts only (no web-font request) so it paints instantly on slow 3G. -->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #141210; }
+
+  /* #mruk (default) / #skywood via :target — pure CSS, no script */
+  .ld { display: none; position: fixed; inset: 0; place-items: center; overflow: hidden; }
+  .ld:target, body:not(:has(.ld:target)) #mruk { display: grid; }
+
+  #mruk    { --bg-a: #2a3289; --bg-b: #1d2366; --bg-c: #10143d; --gold: #ecc77a; --gold-hi: #f6dca3;
+             --disc-1: #fff4de; --disc-2: #f3cf8f; --disc-3: rgba(42,50,137,0); --ink: rgba(255,255,255,.72); }
+  #skywood { --bg-a: #2c261e; --bg-b: #211d18; --bg-c: #141210; --gold: #c9a96e; --gold-hi: #e2c891;
+             --disc-1: #f3e4c2; --disc-2: #cfb07a; --disc-3: rgba(44,38,30,0); --ink: rgba(244,238,227,.7); }
+  .ld { background: radial-gradient(70% 50% at 50% 42%, var(--bg-a), var(--bg-b) 55%, var(--bg-c)); }
+
+  .stack { display: grid; justify-items: center; gap: 36px; transform: translateY(-20px); }
+
+  /* fine ornament ring that draws itself */
+  .ring { position: relative; width: 188px; height: 188px; }
+  .ring svg.o { position: absolute; inset: 0; overflow: visible; }
+  .ring circle { fill: none; stroke: var(--gold); stroke-width: 1; stroke-dasharray: 578; stroke-dashoffset: 578;
+                 transform: rotate(-90deg); transform-origin: 94px 94px; animation: draw 1.6s cubic-bezier(.6,0,.2,1) .15s forwards; }
+  .star { position: absolute; left: 50%; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; color: var(--gold-hi);
+          opacity: 0; transform: scale(.3); filter: drop-shadow(0 0 6px var(--gold));
+          animation: pop .7s cubic-bezier(.2,.9,.3,1.2) 1.55s forwards, twinkle 2.4s ease-in-out 2.3s infinite; }
+
+  /* doorway-of-light disc with cross-fading real products */
+  .disc { position: absolute; inset: 12px; border-radius: 50%; overflow: hidden;
+          background: radial-gradient(70% 70% at 50% 85%, var(--disc-1), var(--disc-2) 45%, var(--disc-3) 100%);
+          opacity: 0; animation: fade .9s ease-out .5s forwards; }
+  .disc img { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: 96px; max-height: 116px;
+              opacity: 0; animation: cycle 4.8s ease-in-out infinite; }
+  .disc img:nth-child(1) { animation-delay: .5s; }
+  .disc img:nth-child(2) { animation-delay: 2.1s; }
+  .disc img:nth-child(3) { animation-delay: 3.7s; }
+  .disc img.wide { max-width: 120px; bottom: 34px; }
+
+  /* logo with a slow light sweep (mask = the logo itself; the logo is never altered) */
+  .logo { position: relative; opacity: 0; animation: fade .8s ease-out .3s forwards; }
+  .logo img { display: block; }
+  .logo .sweep { position: absolute; inset: 0; pointer-events: none;
+                 background: linear-gradient(105deg, rgba(255,255,255,0) 35%, rgba(255,240,210,.9) 50%, rgba(255,255,255,0) 65%) no-repeat;
+                 background-size: 250% 100%; background-position: 130% 0;
+                 -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat;
+                 animation: sweep 2.6s ease-in-out 1.2s infinite; }
+  #mruk .logo { --logo: url(assets/mruk-white.png); }
+  #skywood .logo { --logo: url(assets/skywood-white.png); }
+
+  .line { display: grid; justify-items: center; gap: 14px; }
+  .tag { font-size: 11px; font-weight: 500; letter-spacing: .28em; text-transform: uppercase; color: var(--ink);
+         opacity: 0; animation: fade .8s ease-out .9s forwards; }
+  /* thin progress shimmer */
+  .bar { width: 120px; height: 1px; background: rgba(255,255,255,.14); overflow: hidden; position: relative; }
+  .bar::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -40%;
+                background: linear-gradient(90deg, transparent, var(--gold-hi), transparent); animation: shimmer 1.6s ease-in-out infinite; }
+
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes pop { to { opacity: 1; transform: scale(1); } }
+  @keyframes twinkle { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.82); opacity: .75; } }
+  @keyframes fade { to { opacity: 1; } }
+  @keyframes cycle { 0% { opacity: 0; transform: translateX(-50%) translateY(6px); }
+                     10%, 33% { opacity: 1; transform: translateX(-50%) translateY(0); }
+                     43%, 100% { opacity: 0; transform: translateX(-50%) translateY(-4px); } }
+  @keyframes sweep { 0% { background-position: 130% 0; } 60%, 100% { background-position: -30% 0; } }
+  @keyframes shimmer { to { left: 100%; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; }
+    .ring circle { stroke-dashoffset: 0; }
+    .star, .disc, .logo, .tag { opacity: 1; transform: none; }
+    .disc img:first-child { opacity: 1; }
+    .bar::after { left: 30%; }
+  }
+</style>
+</head>
+<body>
+
+<section class="ld" id="mruk" aria-label="Loading Mr UK" role="status">
+  <div class="stack">
+    <div class="ring">
+      <div class="disc">
+        <img src="assets/ld-mruk-f215.webp" alt="">
+        <img src="assets/ld-mruk-f275.webp" alt="">
+        <img class="wide" src="assets/ld-mruk-6500q.webp" alt="">
+      </div>
+      <svg class="o" viewBox="0 0 188 188"><circle cx="94" cy="94" r="92"/></svg>
+      <svg class="star" viewBox="-12 -12 24 24"><path fill="currentColor" d="M0-12C.55-3.2 1.1-1.1 8.5 0 1.1 1.1.55 3.2 0 12-.55 3.2-1.1 1.1-8.5 0-1.1-1.1-.55-3.2 0-12Z"/></svg>
+    </div>
+    <div class="logo"><img src="assets/mruk-white.png" alt="Mr UK" width="104" height="72"><span class="sweep"></span></div>
+    <div class="line"><p class="tag">Raha Nyumbani · Christmas 2026</p><div class="bar"></div></div>
+  </div>
+</section>
+
+<section class="ld" id="skywood" aria-label="Loading Skywood" role="status">
+  <div class="stack">
+    <div class="ring">
+      <div class="disc">
+        <img src="assets/ld-sky-50.webp" alt="">
+        <img src="assets/ld-sky-43.webp" alt="">
+        <img class="wide" src="assets/ld-sky-ac.webp" alt="">
+      </div>
+      <svg class="o" viewBox="0 0 188 188"><circle cx="94" cy="94" r="92"/></svg>
+      <svg class="star" viewBox="-12 -12 24 24"><path fill="currentColor" d="M0-12C.55-3.2 1.1-1.1 8.5 0 1.1 1.1.55 3.2 0 12-.55 3.2-1.1 1.1-8.5 0-1.1-1.1-.55-3.2 0-12Z"/></svg>
+    </div>
+    <div class="logo"><img src="assets/skywood-white.png" alt="Skywood" width="144" height="41"><span class="sweep"></span></div>
+    <div class="line"><p class="tag">Raha Nyumbani · Christmas 2026</p><div class="bar"></div></div>
+  </div>
+</section>
+
+</body>
+</html>
