@@ -1,0 +1,49 @@
+# strongSwan swanctl.conf template: site-to-site IKEv2 tunnel, Mr UK gateway VM <-> Azania Bank.
+# Copy to /etc/swanctl/conf.d/azania.conf on the VM, replace every <PLACEHOLDER>, then: swanctl --load-all
+# Ask Azania for their exact proposals (cipher suites, lifetimes, DH group) and adjust "proposals" below.
+#
+# SECRET: the pre-shared key below is a secret. Never commit the filled-in file.
+# Keep it only on the VM (chmod 600, root) and in the client's password manager.
+
+connections {
+    azania {
+        version = 2
+        # Local = this VM's static public IPv4 (the one whitelisted by Azania).
+        local_addrs  = <VM_PUBLIC_IP>
+        remote_addrs = <AZANIA_PEER_PUBLIC_IP>
+
+        proposals = aes256-sha256-modp2048   # placeholder: use Azania's IKE proposal
+        dpd_delay = 30s
+        mobike = no
+        fragmentation = yes
+
+        local {
+            auth = psk
+            id = <VM_PUBLIC_IP>              # or the IKE ID Azania expects (e.g. a FQDN)
+        }
+        remote {
+            auth = psk
+            id = <AZANIA_PEER_ID>            # usually their public IP, confirm with Azania
+        }
+
+        children {
+            azania {
+                local_ts  = <LOCAL_SUBNET>   # e.g. <VM_PRIVATE_IP>/32 (what Azania sees as our side)
+                remote_ts = <AZANIA_SUBNET>  # e.g. 10.20.30.0/24 (the Azania API network)
+                esp_proposals = aes256-sha256-modp2048   # placeholder: use Azania's ESP proposal
+                start_action = start         # bring the tunnel up on boot
+                dpd_action = restart
+                close_action = restart
+                rekey_time = 1h
+            }
+        }
+    }
+}
+
+secrets {
+    ike-azania {
+        id-1 = <VM_PUBLIC_IP>
+        id-2 = <AZANIA_PEER_ID>
+        secret = "<PRE_SHARED_KEY>"          # SECRET: 32+ random chars agreed with Azania, never committed
+    }
+}

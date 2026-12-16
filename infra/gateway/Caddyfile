@@ -1,0 +1,89 @@
+# Mr UK / Skywood fixed-IP gateway. Used verbatim by setup.sh (production) and test-relay.sh (local test).
+# All values come from the environment (systemd EnvironmentFile=/etc/caddy/gateway.env), so no secret is in this file.
+#   GATEWAY_SITE     site address: the domain in production, http://127.0.0.1:PORT in the local test
+#   GATEWAY_KEY      shared key callers send in X-Gateway-Key
+#   SELCOM_UPSTREAM  https origin of the Selcom API (no path)
+#   CADDY_ADMIN      admin endpoint (default localhost:2019; "off" in the local test)
+{
+	admin {$CADDY_ADMIN:localhost:2019}
+
+	# Default logger (also used for proxy/error logs, which embed the request): never include headers or TLS details.
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				request>tls delete
+				resp_headers delete
+			}
+		}
+	}
+
+	servers {
+		max_header_size 16KB
+		timeouts {
+			read_header 10s
+			read_body 15s
+			write 45s
+			idle 2m
+		}
+	}
+}
+
+{$GATEWAY_SITE} {
+	# Request bodies are small JSON; refuse anything bigger.
+	request_body {
+		max_size 256KB
+	}
+
+	# Access log WITHOUT headers (Authorization, X-Gateway-Key, Digest), bodies or TLS details.
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				request>tls delete
+				resp_headers delete
+			}
+		}
+	}
+
+	# Liveness: no auth.
+	handle /health {
+		respond "ok" 200
+	}
+
+	# Everything else needs the key. Note: Caddy's header matcher is NOT a constant-time compare.
+	# Accepted: the key is long and random, the gateway is rate-limited by the network, and ufw/fail2ban sit in front.
+	@authed header X-Gateway-Key {$GATEWAY_KEY}
+
+	handle @authed {
+		# /selcom/v1/... -> {SELCOM_UPSTREAM}/v1/... (prefix stripped)
+		handle_path /selcom/* {
+			reverse_proxy {$SELCOM_UPSTREAM} {
+				header_up Host {upstream_hostport}
+				header_up -X-Gateway-Key
+				header_up -X-Forwarded-For
+				header_up -X-Forwarded-Proto
+				header_up -X-Forwarded-Host
+				transport http {
+					dial_timeout 5s
+					response_header_timeout 30s
+				}
+			}
+		}
+
+		# Placeholder for the Azania Bank link (see ipsec/README.md).
+		handle /azania/* {
+			respond "not implemented" 501
+		}
+
+		handle {
+			respond "not found" 404
+		}
+	}
+
+	handle {
+		respond "unauthorized" 401
+	}
+}
