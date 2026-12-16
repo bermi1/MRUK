@@ -17,7 +17,7 @@ export function ProductTile({ p, brand, inCompare, months = 3, payLater, ask }: 
   return (
     <div className="ptile shade-tb" data-testid="product-tile">
       <Link href={`/${brand}/p/${p.id}`} className="stretch" aria-label={priced ? `${p.name}, ${fmt(p.price)}` : p.name} />
-      <PImg src={p.img} alt={productLabel(p)} model={p.model} sub={p.sub} size="lg" />
+      <PImg src={p.img} alt={productLabel(p)} model={p.model} sub={p.sub} size="lg" sizes="(max-width: 767px) 46vw, 320px" />
       <div className="tags">
         <span className="glass">{p.sub.toUpperCase()}</span>
         <CompareToggle brand={brand} id={p.id} name={p.name} on={inCompare} />

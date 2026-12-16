@@ -42,6 +42,9 @@ const config: NextConfig = {
       // Older browsers and scanners: same rule as CSP frame-ancestors 'self'. The Azania mini app is left out because
       // it can be framed by the bank's app (its CSP frame-ancestors is set per request in middleware).
       { source: '/((?!azania).*)', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
+      // Static media in public/: a month without revalidation round trips (slow 3G), then served stale while the
+      // browser refreshes in the background. Not 'immutable': names are not fingerprinted (a replaced film keeps its name).
+      ...['/img/:path*', '/video/:path*', '/brand/:path*'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=31536000' }] })),
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }, { key: 'Service-Worker-Allowed', value: '/' }] },
     ];
   },

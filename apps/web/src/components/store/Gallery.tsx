@@ -80,7 +80,7 @@ export function Gallery({ images, name, model, sub, badge, labels, video, lifest
           <video key={cur.src} className="pdp-video" src={cur.src} poster={cur.poster} controls muted autoPlay playsInline loop preload="metadata" aria-label={`${label}, ${labels.video ?? 'video'}`} />
         ) : (
           <button type="button" className="pdp-zoom-btn" onClick={() => cur.src && setLocked((z) => !z)} aria-pressed={locked} aria-label={`${labels.zoom ?? 'Zoom'}: ${alt(i, cur)}`}>
-            <PImg src={cur.src} alt={alt(i, cur)} model={model} sub={sub} size="xl" cover={cur.kind === 'life'} style={{ position: 'absolute', inset: 0, borderRadius: 0 }} />
+            <PImg src={cur.src} alt={alt(i, cur)} model={model} sub={sub} size="xl" sizes="(max-width: 767px) 100vw, 828px" cover={cur.kind === 'life'} style={{ position: 'absolute', inset: 0, borderRadius: 0 }} />
           </button>
         )}
         {badge && <span className="pdp-badge">{badge}</span>}

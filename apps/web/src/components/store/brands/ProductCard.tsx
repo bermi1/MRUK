@@ -32,7 +32,7 @@ export function ProductCard({ p, brand, badge, was, price, perMonth, inCompare, 
       <Link href={`/${brand}/p/${p.id}`} className="stretch" aria-label={priced ? `${p.name}, ${fmt(now)}` : p.name} />
       <div className="pc-media">
         {p.images[1] && <img className={`pc-alt ${altKind(p.images[1])}`} src={img(p.images[1], 384)} alt="" loading="lazy" decoding="async" />}
-        <PImg src={p.img} alt="" model={p.model} sub={p.sub} size="md" />
+        <PImg src={p.img} alt="" model={p.model} sub={p.sub} size="md" sizes="(max-width: 767px) 46vw, 320px" />
         {tag && <span className="pc-badge">{tag}</span>}
         {inCompare !== undefined && (
           <span className="pc-cmp">
