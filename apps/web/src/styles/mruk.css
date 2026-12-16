@@ -1587,3 +1587,51 @@
 .mv7-film-tall .mv7-film-media img { object-position: 55% 40%; }
 @media (max-width: 899px) { .mv7-film-tall .mv7-film-media { aspect-ratio: 4 / 5; } }
 @media (min-width: 900px) { .mv7-film-tall .mv7-film-media img { object-position: 82% 42%; } }
+
+/*
+ * Product cards on phones, Mr UK (shop, deals, home rails: .pc-mruk; category and search: .ptile).
+ * One layout for both: 2 columns with 12px/16px gaps inside the 16px page gutter, square photo, model,
+ * name clamped to 2 lines, then the price on its own full-width line and the monthly line beside the
+ * add button (on the photo corner in 2-column grids), so a long price never pushes the button out of the card. Rows stretch to equal heights
+ * and the price block sits at the card bottom. (!important only where ProductTile sets inline styles
+ * or the shared mobile rules already use it.)
+ */
+@media (max-width: 767px) {
+  [data-brand='mruk'] .shop-grid,
+  [data-brand='mruk'] .grid-5 { gap: 16px 12px; }
+  [data-brand='mruk'] .pc-mruk,
+  [data-brand='mruk'] .grid-5 .ptile { height: 100%; border-radius: 16px; }
+  [data-brand='mruk'] .pc-mruk .pc-media { margin: 6px 6px 0; }
+  [data-brand='mruk'] .pc-mruk .pimg,
+  [data-brand='mruk'] .grid-5 .ptile .pimg { border-radius: 12px; }
+  [data-brand='mruk'] .grid-5 .ptile .pimg { margin: 6px 6px 0; aspect-ratio: 1; }
+  [data-brand='mruk'] .pc-mruk .pc-body,
+  [data-brand='mruk'] .grid-5 .ptile .meta { display: flex; flex-direction: column; flex: 1; gap: 2px; padding: 10px 12px 12px; }
+  [data-brand='mruk'] .pc-mruk .pc-model,
+  [data-brand='mruk'] .grid-5 .ptile .meta .pt-model { display: block; font-size: 11px !important; color: var(--muted); opacity: 1 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  [data-brand='mruk'] .pc-mruk .pc-name,
+  [data-brand='mruk'] .grid-5 .ptile .meta .pt-name { margin: 0 !important; font-size: 14px !important; font-weight: 500 !important; line-height: 1.3 !important; color: var(--mu-ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  [data-brand='mruk'] .pc-mruk .pc-rate { font-size: 12px; }
+  [data-brand='mruk'] .pc-mruk .pc-foot,
+  [data-brand='mruk'] .grid-5 .ptile .meta .pt-buy { margin-top: auto !important; padding-top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 6px; row-gap: 2px; }
+  [data-brand='mruk'] .pc-mruk .pc-foot > div:has(> .pc-price),
+  [data-brand='mruk'] .grid-5 .ptile .meta .pt-buy-p { display: contents; }
+  [data-brand='mruk'] .pc-mruk .pc-foot > :not(div:has(> .pc-price)):not(.pc-add) { grid-column: 1 / -1; }
+  [data-brand='mruk'] .pc-mruk .pc-foot .pc-price,
+  [data-brand='mruk'] .grid-5 .ptile .meta .pt-price { grid-column: 1 / -1; font-family: var(--mu-display); font-size: 15px !important; font-weight: 600 !important; letter-spacing: -0.01em; line-height: 1.25; color: var(--mu-ink); column-gap: 6px; }
+  [data-brand='mruk'] .pc-mruk .pc-foot .pc-price s,
+  [data-brand='mruk'] .grid-5 .ptile .meta .pt-price s { font-size: 11.5px !important; }
+  [data-brand='mruk'] .pc-mruk .pc-mo,
+  [data-brand='mruk'] .grid-5 .ptile .meta .monthly-light { display: block; grid-column: 1; align-self: center; min-width: 0; font-size: 11.5px !important; font-weight: 600; color: var(--mu-sky-d); }
+  [data-brand='mruk'] .pc-mruk .pc-foot .pc-add,
+  [data-brand='mruk'] .grid-5 .ptile .meta .plus { grid-column: 2; grid-row: 2; width: 44px; height: 44px; }
+  /* Two-column grids: a card is too narrow for a price and a 44px button side by side, so the add button
+     sits on the photo's bottom-right corner (cqw = card width; photo is square with a 6px inset). */
+  [data-brand='mruk'] .shop-grid .pc-mruk,
+  [data-brand='mruk'] .grid-5 .ptile { container-type: inline-size; }
+  [data-brand='mruk'] .grid-5 .ptile .meta { position: static; }
+  [data-brand='mruk'] .shop-grid .pc-mruk .pc-foot .pc-add,
+  [data-brand='mruk'] .grid-5 .ptile .meta .plus { position: absolute; z-index: 3; right: 14px; top: calc(100cqw - 58px); box-shadow: 0 6px 14px rgba(18, 22, 74, 0.22); }
+  [data-brand='mruk'] .shop-grid .pc-mruk .pc-foot .pc-mo,
+  [data-brand='mruk'] .grid-5 .ptile .meta .monthly-light { grid-column: 1 / -1; }
+}

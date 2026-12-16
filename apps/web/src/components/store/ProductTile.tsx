@@ -23,10 +23,10 @@ export function ProductTile({ p, brand, inCompare, months = 3, payLater, ask }: 
         <CompareToggle brand={brand} id={p.id} name={p.name} on={inCompare} />
       </div>
       <div className="meta">
-        <div className="mono" style={{ fontSize: 11, opacity: 0.7 }}>
+        <div className="mono pt-model" style={{ fontSize: 11, opacity: 0.7 }}>
           {p.model}
         </div>
-        <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.2, marginTop: 3 }}>{p.name}</div>
+        <div className="pt-name" style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.2, marginTop: 3 }}>{p.name}</div>
         {/* Stock note ("Only N left" / "Out of stock") on its own line so it never collides with the prices. */}
         {priced && <StockNote stock={p.stock} className="tile-stock" />}
         {!priced ? (
@@ -34,8 +34,8 @@ export function ProductTile({ p, brand, inCompare, months = 3, payLater, ask }: 
             <PriceSoon whatsapp={ask?.whatsapp} brandName={ask?.brandName ?? ''} p={p} />
           </div>
         ) : (
-        <div className="row" style={{ alignItems: 'flex-end', marginTop: 8 }}>
-            <div style={{ minWidth: 0 }}>
+        <div className="row pt-buy" style={{ alignItems: 'flex-end', marginTop: 8 }}>
+            <div className="pt-buy-p" style={{ minWidth: 0 }}>
               <div className="pt-price" style={{ fontSize: 15, fontWeight: 600 }}>
                 <span>{fmt(p.price)}</span>
                 {p.off > 0 && <s style={{ fontSize: 12, fontWeight: 500, opacity: 0.75 }}>{fmt(p.listPrice)}</s>}
