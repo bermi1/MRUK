@@ -1714,3 +1714,130 @@
   [data-brand='mruk'] .chip { min-height: 44px; }
   [data-brand='mruk'] .appbar-logo { min-width: 44px; justify-content: center; }
 }
+
+/*
+ * Native-app feel on phones, Mr UK (2026-12). Builds on the card block above; Skywood and desktop untouched.
+ * 8pt rhythm (8/12/16/24), elevated cards with press feedback, whole product photo on a soft surface,
+ * skeleton while it loads, momentum chip rows with snap, sticky filter row on category pages, and room
+ * for the bottom tab bar plus the home-indicator inset.
+ */
+@media (max-width: 767px) {
+  [data-brand='mruk'] {
+    --mu-card-shadow: 0 1px 2px rgba(18, 22, 74, 0.06), 0 4px 16px rgba(18, 22, 74, 0.07);
+    --mu-tabbar-h: 64px;
+  }
+  /* Content clears the fixed tab bar and the home indicator, with a 16px breath under the last row. */
+  body:has(.brand-root[data-brand='mruk']) { padding-bottom: calc(var(--mu-tabbar-h, 64px) + 16px + env(safe-area-inset-bottom)); }
+  [data-brand='mruk'] .tabbar { padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
+
+  /* Grids: two even columns, 12px gap, inside the 16px page gutter. */
+  [data-brand='mruk'] .shop-grid,
+  [data-brand='mruk'] .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+  /* Cards: rounded, elevated, no hairline border. */
+  [data-brand='mruk'] .pc-mruk,
+  [data-brand='mruk'] .grid-5 .ptile { border: 0; border-radius: 16px; background: #fff; box-shadow: var(--mu-card-shadow); -webkit-tap-highlight-color: transparent; }
+  [data-brand='mruk'] .pc-mruk .stretch,
+  [data-brand='mruk'] .grid-5 .ptile .stretch { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  /* No sticky hover lift after a tap; press feedback instead (only when the card itself is pressed). */
+  [data-brand='mruk'] .pc-mruk:hover,
+  [data-brand='mruk'] .grid-5 .ptile:hover { transform: none; box-shadow: var(--mu-card-shadow); }
+  [data-brand='mruk'] .pc-mruk:hover .pimg > img { transform: none; }
+  [data-brand='mruk'] .pc-mruk:has(> .stretch:active),
+  [data-brand='mruk'] .grid-5 .ptile:has(> .stretch:active) { box-shadow: 0 1px 2px rgba(18, 22, 74, 0.08); }
+
+  /* Photo: square, the whole product visible (contain) on a soft surface; 6px inset inside the card.
+     Multiply lets white-background shots melt into the surface instead of showing a white box. */
+  [data-brand='mruk'] .pc-mruk .pimg,
+  [data-brand='mruk'] .grid-5 .ptile .pimg { background: var(--mu-cloud, #f3f5fa); border-radius: 12px; }
+  [data-brand='mruk'] .pc-mruk .pimg > img,
+  [data-brand='mruk'] .grid-5 .ptile .pimg > img,
+  [data-brand='mruk'] .pc-mruk .pimg.k-photo > img,
+  [data-brand='mruk'] .grid-5 .ptile .pimg.k-photo > img { object-fit: contain; padding: 8%; filter: none; mix-blend-mode: multiply; }
+  [data-brand='mruk'] .pc-mruk .pimg.k-flat > img,
+  [data-brand='mruk'] .grid-5 .ptile .pimg.k-flat > img { padding: 6%; }
+  [data-brand='mruk'] .pc-mruk .pc-alt { display: none; }
+  /* Skeleton while the photo loads: the frame is already square, so nothing jumps when it arrives. */
+  [data-brand='mruk'] .pc-mruk .pimg.is-loading,
+  [data-brand='mruk'] .grid-5 .ptile .pimg.is-loading { background: linear-gradient(100deg, #eef1f7 30%, #f8f9fc 50%, #eef1f7 70%) 0 0 / 300% 100%; }
+
+  /* Text: app sizes on the 8pt grid (11/16 model, 14/20 name ×2 lines, 16/24 price, 12/16 monthly). */
+  [data-brand='mruk'] .pc-mruk .pc-body,
+  [data-brand='mruk'] .grid-5 .ptile .meta { gap: 4px; padding: 12px 12px 16px; }
+  [data-brand='mruk'] .pc-mruk .pc-model,
+  [data-brand='mruk'] .grid-5 .ptile .meta .pt-model { line-height: 16px; letter-spacing: 0.04em; color: #5d6478; }
+  [data-brand='mruk'] .pc-mruk .pc-name,
+  [data-brand='mruk'] .grid-5 .ptile .meta .pt-name { line-height: 20px !important; min-height: 40px; }
+  [data-brand='mruk'] .pc-mruk .pc-foot,
+  [data-brand='mruk'] .grid-5 .ptile .meta .pt-buy { padding-top: 8px; }
+  [data-brand='mruk'] .pc-mruk .pc-foot .pc-price,
+  [data-brand='mruk'] .grid-5 .ptile .meta .pt-price { font-size: 16px !important; line-height: 24px; }
+  [data-brand='mruk'] .pc-mruk .pc-mo,
+  [data-brand='mruk'] .grid-5 .ptile .meta .monthly-light { font-size: 12px !important; line-height: 16px; }
+
+  /* Add button on the photo's bottom-right corner in every card (grids and home rails): 44px, never clipped. */
+  [data-brand='mruk'] .pc-mruk { container-type: inline-size; }
+  [data-brand='mruk'] .pc-mruk .pc-foot .pc-add { position: absolute; z-index: 3; right: 14px; top: calc(100cqw - 58px); box-shadow: 0 4px 12px rgba(18, 22, 74, 0.22); }
+  [data-brand='mruk'] .pc-mruk .pc-foot .pc-mo { grid-column: 1 / -1; }
+  [data-brand='mruk'] .pc-mruk .pc-foot .pc-add,
+  [data-brand='mruk'] .grid-5 .ptile .meta .plus { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+  /* Chip and filter rows: momentum scroll, snap, no scrollbar, edge to edge inside the gutter. */
+  [data-brand='mruk'] .shop-chips,
+  [data-brand='mruk'] .filters > div,
+  [data-brand='mruk'] .wrap > .nsb,
+  [data-brand='mruk'] .rail2-track { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; }
+  [data-brand='mruk'] .shop-chips::-webkit-scrollbar,
+  [data-brand='mruk'] .filters > div::-webkit-scrollbar,
+  [data-brand='mruk'] .wrap > .nsb::-webkit-scrollbar { display: none; }
+  [data-brand='mruk'] .shop-chips,
+  [data-brand='mruk'] .filters > div,
+  [data-brand='mruk'] .wrap > .nsb { scroll-snap-type: x proximity; scroll-padding-inline: 16px; }
+  [data-brand='mruk'] .shop-chips > *,
+  [data-brand='mruk'] .filters > div > *,
+  [data-brand='mruk'] .wrap > .nsb > * { scroll-snap-align: start; flex: none; -webkit-tap-highlight-color: transparent; }
+  [data-brand='mruk'] .filters > div,
+  [data-brand='mruk'] .wrap > .nsb { margin-inline: -16px; padding-inline: 16px; }
+
+  /* Category: the sub-category row sticks under the app bar (the sort row scrolls away with the page);
+     with no sub-categories the sort row is the sticky one. */
+  [data-brand='mruk'] .filters { display: contents; }
+  [data-brand='mruk'] .filters > div { margin-top: 8px; gap: 8px; }
+  [data-brand='mruk'] .filters > div:first-child { margin-top: 16px; }
+  [data-brand='mruk'] .filters > div:first-child:not(:empty),
+  [data-brand='mruk'] .filters > div:first-child:empty + div {
+    position: sticky; top: var(--hdr-h, 60px); z-index: 30; padding-block: 8px;
+    background: rgba(255, 255, 255, 0.96); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    box-shadow: 0 1px 0 var(--mu-line);
+  }
+  [data-brand='mruk'] .filters > div:first-child:empty { display: none; }
+  [data-brand='mruk'] .filters > div:first-child:empty + div { margin-top: 16px; }
+  [data-brand='mruk'] .grid-5 { margin-top: 16px !important; }
+  [data-brand='mruk'] .shop-bar { box-shadow: 0 1px 0 var(--mu-line); border-bottom: 0; }
+  [data-brand='mruk'] .shop-grid { margin-top: 16px; }
+
+  /* Home rails: 12px between cards, snap to the gutter, room for the card shadow; compare as the same
+     icon button as in the grids (label kept for screen readers). */
+  [data-brand='mruk'] .mv7-rail .rail2-track { gap: 12px; padding-top: 4px; padding-bottom: 16px; }
+  [data-brand='mruk'] .mv7-rail .pc-cmp { right: 3px; top: 3px; }
+  [data-brand='mruk'] .mv7-rail .pc-cmp .cmp-tag { width: 44px; height: 44px; min-height: 44px; padding: 6px; justify-content: center; background-clip: content-box; box-shadow: none; filter: drop-shadow(0 3px 6px rgba(18, 22, 74, 0.15)); }
+  [data-brand='mruk'] .mv7-rail .pc-cmp .cmp-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* Category/search tiles read like the shop cards: same model style and price size (beats the shared
+     phone rule that shrinks the first line of the tile's price block). */
+  [data-brand='mruk'] .grid-5 .ptile .meta .pt-model { font-family: inherit; text-transform: uppercase; }
+  [data-brand='mruk'] .grid-5 .ptile .meta .row.pt-buy > div.pt-buy-p:first-child > div.pt-price:first-child { font-size: 16px !important; line-height: 24px; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  [data-brand='mruk'] .pc-mruk,
+  [data-brand='mruk'] .grid-5 .ptile { transition: transform 0.16s var(--ease, ease), box-shadow 0.16s var(--ease, ease); }
+  [data-brand='mruk'] .pc-mruk:has(> .stretch:active),
+  [data-brand='mruk'] .grid-5 .ptile:has(> .stretch:active) { transform: scale(0.98); }
+  [data-brand='mruk'] .pc-mruk .pc-add:active,
+  [data-brand='mruk'] .grid-5 .ptile .plus:active,
+  [data-brand='mruk'] .shop-chip:active,
+  [data-brand='mruk'] .chip:active { transform: scale(0.96); }
+  [data-brand='mruk'] .pc-mruk .pimg.is-loading,
+  [data-brand='mruk'] .grid-5 .ptile .pimg.is-loading { animation: muSkel 1.4s ease-in-out infinite; }
+}
+@keyframes muSkel { from { background-position: 100% 0; } to { background-position: 0 0; } }

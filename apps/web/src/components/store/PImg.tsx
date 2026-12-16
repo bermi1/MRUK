@@ -19,18 +19,23 @@ const W2 = { xs: 256, sm: 640, md: 828, lg: 1200, xl: 1920 } as const;
 
 export function PImg({ src, alt, model, sub, size = 'md', cover = false, className = '', style, sizes }: { src: string; alt: string; model: string; sub?: string; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; cover?: boolean; className?: string; style?: React.CSSProperties; sizes?: string }) {
   const [broken, setBroken] = useState(false);
+  // `is-loading` lets a brand stylesheet show a skeleton in the (fixed-size) frame until the photo arrives.
+  const [loaded, setLoaded] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
-  // Catch images that failed before hydration (onError fired before React attached).
+  // Catch images that loaded or failed before hydration (onLoad/onError fired before React attached).
   useEffect(() => {
     const i = ref.current;
-    if (i && i.complete && i.naturalWidth === 0) setBroken(true);
+    if (i && i.complete) {
+      if (i.naturalWidth === 0) setBroken(true);
+      else setLoaded(true);
+    } else setLoaded(false);
   }, [src]);
   const show = src && !broken;
   const fs = { xs: 11, sm: 13, md: 16, lg: 26, xl: 72 }[size];
   return (
-    <div className={`pimg ${cover ? 'cover' : ''} ${show ? kindOf(src) : ''} ${className}`} style={style}>
+    <div className={`pimg ${cover ? 'cover' : ''} ${show ? kindOf(src) : ''} ${show && !loaded ? 'is-loading' : ''} ${className}`} style={style}>
       {show ? (
-        <img ref={ref} src={img(src, W1[size])} srcSet={imgLadder(src, size === 'xs' ? 96 : 256, W2[size])} sizes={sizes ?? `${W1[size]}px`} alt={alt} loading={size === 'xl' ? 'eager' : 'lazy'} fetchPriority={size === 'xl' ? 'high' : undefined} decoding="async" onError={() => setBroken(true)} />
+        <img ref={ref} src={img(src, W1[size])} srcSet={imgLadder(src, size === 'xs' ? 96 : 256, W2[size])} sizes={sizes ?? `${W1[size]}px`} alt={alt} loading={size === 'xl' ? 'eager' : 'lazy'} fetchPriority={size === 'xl' ? 'high' : undefined} decoding="async" onLoad={() => setLoaded(true)} onError={() => setBroken(true)} />
       ) : (
         <div className={`ph ph-${size}`} style={{ fontSize: fs, padding: size === 'xl' ? 40 : size === 'lg' ? 18 : 10 }}>
           {sub && (size === 'lg' || size === 'xl') && <span className="sub">{sub.toUpperCase()}</span>}

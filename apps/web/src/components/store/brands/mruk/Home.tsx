@@ -9,7 +9,7 @@ import { subscribeLabels } from '../../Footer';
 import { Subscribe } from '../../Subscribe';
 import { PImg } from '../../PImg';
 import { SafeImg } from '../../SafeImg';
-import { ProductCard } from '../ProductCard';
+import { MRUK_RAIL_SIZES, ProductCard } from '../ProductCard';
 import { Rail } from '../Rail';
 import type { HeroLabels, HeroSlideView } from '../shared';
 import { ArrowRightIcon, CardIcon, ChatIcon, PinIcon, ShieldIcon, Stars, TruckIcon } from '../../../icons';
@@ -139,7 +139,7 @@ export function MrukHome(props: {
   const rail = (list: ProductView[]) => (
     <Rail labels={{ prev: t('prev'), next: t('next') }} className="mu-rail mv7-rail">
       {list.map((p) => (
-        <ProductCard key={p.id} p={p} inCompare={compare.includes(p.id)} brand="mruk" badge={p.tag || undefined} perMonth={perMonth} />
+        <ProductCard key={p.id} p={p} inCompare={compare.includes(p.id)} brand="mruk" badge={p.tag || undefined} perMonth={perMonth} sizes={MRUK_RAIL_SIZES} />
       ))}
     </Rail>
   );
@@ -334,7 +334,7 @@ export function MrukHome(props: {
                         panel: (
                           <Rail labels={{ prev: t('prev'), next: t('next') }} className="mu-rail mv7-rail">
                             {railDeals.map((p) => (
-                              <ProductCard key={p.id} p={p} inCompare={compare.includes(p.id)} brand="mruk" price={p.dealPrice} was={p.price} badge={`−${p.off}%`} perMonth={perMonth} />
+                              <ProductCard key={p.id} p={p} inCompare={compare.includes(p.id)} brand="mruk" price={p.dealPrice} was={p.price} badge={`−${p.off}%`} perMonth={perMonth} sizes={MRUK_RAIL_SIZES} />
                             ))}
                           </Rail>
                         ),
