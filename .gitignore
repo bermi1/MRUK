@@ -14,3 +14,6 @@ playwright-report/
 .DS_Store
 next-env.d.ts.bak
 .claude/worktrees/
+
+# Design preview screenshots and videos (regenerated; sent to the client directly)
+design-preview/*/out/
