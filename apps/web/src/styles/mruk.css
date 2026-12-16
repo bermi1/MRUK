@@ -1635,3 +1635,29 @@
   [data-brand='mruk'] .shop-grid .pc-mruk .pc-foot .pc-mo,
   [data-brand='mruk'] .grid-5 .ptile .meta .monthly-light { grid-column: 1 / -1; }
 }
+
+/*
+ * Landing page colour rhythm, Mr UK: light surfaces with a few brand bands so the page is not all white.
+ * Ice-blue promise strip under the film, a soft navy tint behind "Built for real homes", a deep navy
+ * Pay Later band and a navy showroom card before the footer. Text on navy is white / sky-light (AA+).
+ */
+.mv7-trust { background: #eaf4fb; border-bottom: 0; }
+.mv7-trust-item { color: var(--mu-navy); }
+.mv7-blue { background: linear-gradient(180deg, #eef1fa 0%, #e5eaf6 100%); }
+.mv7-blue .mv7-film-media { background: #dde3f1; }
+.mv7-pl { background: radial-gradient(50% 90% at 100% 0%, rgba(0, 152, 218, 0.2), rgba(0, 152, 218, 0) 70%), var(--mu-navy); color: #fff; }
+.mv7-pl .mv7-h2.light { color: #fff; }
+.mv7-pl .mv7-link.light { color: var(--mu-sky-l); }
+.mv7-pl .mv7-az { box-sizing: content-box; padding: 8px 10px; border-radius: 12px; background: #fff; }
+.mv7-pl .mv7-steps li { border-left-color: rgba(255, 255, 255, 0.18); }
+.mv7-pl .mv7-step-n { box-shadow: inset 0 0 0 1px var(--mu-sky-l); color: var(--mu-sky-l); }
+.mv7-pl .mv7-steps b { color: #fff; }
+.mv7-pl .mv7-steps li > span:last-child { color: rgba(255, 255, 255, 0.8); }
+.mv7-visit { background: radial-gradient(60% 120% at 0% 100%, rgba(0, 152, 218, 0.18), rgba(0, 152, 218, 0) 70%), var(--mu-navy); color: #fff; }
+.mv7-visit .mv7-kicker { color: var(--mu-sky-l); }
+.mv7-visit .mv7-h2 { color: #fff; }
+.mv7-visit .mv7-btn { background: #fff; color: var(--mu-navy); }
+.mv7-visit .mv7-btn:hover { background: var(--mu-cloud); }
+.mv7-visit .mv7-btn.ghost { background: transparent; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6); }
+.mv7-visit .mv7-btn.ghost:hover { background: rgba(255, 255, 255, 0.08); }
+.mv7-visit .mv7-towns li { background: rgba(255, 255, 255, 0.1); color: #fff; }
