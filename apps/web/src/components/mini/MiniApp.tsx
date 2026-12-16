@@ -205,7 +205,9 @@ export function MiniApp({ customer, brands }: { customer: MiniCustomer; brands: 
 
         <div className="mn-grid">
           {grid.map((p) => {
-            const fits = p.price + deliveryFee(DEFAULT_REGION, p.price) <= customer.limit;
+            const withFee = p.price + deliveryFee(DEFAULT_REGION, p.price);
+            // Buyable only if it is within the limit and at least the longest term is within 1/3 of salary.
+            const fits = withFee <= customer.limit && assessAffordability(monthlyInstalment(withFee, MAX_ADVANCE_TERM), customer.netSalary).status === 'within';
             const disabled = !fits || p.stock <= 0;
             return (
               <button
