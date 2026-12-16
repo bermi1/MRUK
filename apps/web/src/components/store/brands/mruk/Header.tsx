@@ -8,6 +8,7 @@ import { PImg } from '../../PImg';
 import { SafeImg } from '../../SafeImg';
 import { LangSwitch } from '../../LangSwitch';
 import { PayLaterMenu } from '../PayLaterMenu';
+import { SeasonMark } from '../SeasonMark';
 import { fill, useAuthModal, useCompact, useMegaMenu, useScrolled, type HeaderProps } from '../shared';
 
 const Caret = () => (
@@ -21,7 +22,7 @@ const Caret = () => (
  * compare, cart) → category bar. Full-width mega menu with category tiles, sub-categories,
  * featured products and the CMS promo. The utility bar scrolls away; the rest stays pinned.
  */
-export function MrukHeader({ brand, cms, cats, mega, cartCount, compareCount, user, locale, payLater, labels }: HeaderProps) {
+export function MrukHeader({ brand, cms, cats, mega, cartCount, compareCount, user, locale, payLater, season, labels }: HeaderProps) {
   const m = useMegaMenu();
   const { openAuth, modal } = useAuthModal(brand, user);
   const scrolled = useScrolled(40);
@@ -76,6 +77,7 @@ export function MrukHeader({ brand, cms, cats, mega, cartCount, compareCount, us
           </button>
           <Link href={b} className="mu-logo" aria-label={`${brand.name} home`}>
             <img src={brand.logo} alt={brand.name} width={64} height={44} />
+            {season && <SeasonMark label={season} />}
           </Link>
           <form
             className="mu-search"

@@ -902,6 +902,8 @@ async function main() {
       { key: DESC_FEED_KEY, value: { version: loadDescFeed().version, at: new Date().toISOString(), by: 'seed' } },
       { key: 'payLater.mruk', value: { enabled: false, updatedBy: 'seed', at: new Date().toISOString() } },
       { key: 'payLater.skywood', value: { enabled: false, updatedBy: 'seed', at: new Date().toISOString() } },
+      // Seasonal storefront theme (Admin › Settings › Seasonal theme) starts OFF.
+      { key: 'season.mruk', value: { theme: null, updatedBy: 'seed', at: new Date().toISOString() } },
     ],
   });
 

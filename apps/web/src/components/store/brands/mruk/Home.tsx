@@ -81,8 +81,10 @@ export function MrukHome(props: {
   /** Admin switch: false removes the Pay Later section, trust item and every monthly price. */
   payLater: boolean;
   t: T;
+  /** Christmas theme on (Admin › Settings): seasonal hero eyebrow. */
+  season?: boolean;
 }) {
-  const { brand, slides, heroLabels, cats, products, flash, bundles, supplierCount, cities, compare, focus, payLater, t, offer } = props;
+  const { brand, slides, heroLabels, cats, products, flash, bundles, supplierCount, cities, compare, focus, payLater, t, offer, season } = props;
   const b = `/${brand.key}`;
   const perMonth = payLater ? t('perMonthShort') : '';
   // Only products whose photo loads, in stock first (an out-of-stock item never leads a row).
@@ -148,7 +150,7 @@ export function MrukHome(props: {
       {/* 1 · Film hero */}
       <FilmsHero
         films={films}
-        eyebrow={t('filmEyebrow')}
+        eyebrow={season ? t('filmEyebrowXmas') : t('filmEyebrow')}
         title={t('filmTitle')}
         sub={t('filmSub')}
         primary={{ href: `${b}/shop`, label: t('filmShop') }}

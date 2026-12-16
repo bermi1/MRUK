@@ -9,6 +9,8 @@ import { TickIcon } from '@/components/icons';
 import { requireStaff, staff2faRequired } from '@/server/auth';
 import { PayLaterSwitch } from '@/components/admin/PayLaterSwitch';
 import { payLaterAdminStates } from '@/server/paylater';
+import { SeasonSwitch } from '@/components/admin/SeasonSwitch';
+import { SEASON_BRANDS, seasonAdminStates } from '@/server/season';
 
 export const metadata = { title: 'Settings and users' };
 
@@ -127,6 +129,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const entity = (sp.entity ?? '').trim().slice(0, 40);
   const auditWhere: Prisma.AuditLogWhereInput = { ...(actor ? { actor: { contains: actor, mode: 'insensitive' } } : {}), ...(entity ? { entity: { equals: entity } } : {}) };
   const page = pageParam(sp.page);
+  const seasonStates = await seasonAdminStates();
+  const seasonBrands = SEASON_BRANDS.filter((b) => ctx.canBrand(b));
   const [staff, roles, settings, logs, entities, logTotal] = await Promise.all([
     prisma.staffUser.findMany({ include: { role: true }, orderBy: [{ active: 'desc' }, { name: 'asc' }] }),
     prisma.role.findMany({ orderBy: { id: 'asc' } }),
@@ -144,6 +148,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   return (
     <div className="ad-stack">
       {payLater}
+      <SeasonSwitch states={seasonStates} brands={seasonBrands} />
       <div className="ad-grid2 wide-left">
         <div className="ad-stack">
           <section className="ad-card">

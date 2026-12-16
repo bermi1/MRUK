@@ -26,6 +26,7 @@ import { getBrand, getCategories, getCms, getProducts, isBrandKey, photoFirst } 
 import { clientMessages } from '@/lib/i18n';
 import { getLocale, getT } from '@/server/locale';
 import { payLaterOn } from '@/server/paylater';
+import { seasonOf } from '@/server/season';
 import { stripPayLater } from '@bt/core';
 import { currentCustomer } from '@/server/session';
 import { brandImage, clip, DESC_MAX } from '@/server/seo';
@@ -62,7 +63,9 @@ export async function generateViewport({ params }: { params: Promise<{ brand: st
 export default async function BrandLayout({ children, params }: { children: React.ReactNode; params: Promise<{ brand: string }> }) {
   const { brand: key } = await params;
   if (!isBrandKey(key)) notFound();
-  const [brand, cms, cats, products, cartCount, cmp, customer, t, payLater] = await Promise.all([getBrand(key), getCms(key), getCategories(key), getProducts(key), getCartCount(key), getCompareIds(key), currentCustomer(), getT(), payLaterOn(key)]);
+  const [brand, cms, cats, products, cartCount, cmp, customer, t, payLater, season] = await Promise.all([getBrand(key), getCms(key), getCategories(key), getProducts(key), getCartCount(key), getCompareIds(key), currentCustomer(), getT(), payLaterOn(key), seasonOf(key)]);
+  // Seasonal theme (Admin › Settings): a data attribute the brand stylesheet dresses; nothing else changes.
+  const seasonLabel = season === 'christmas' ? t('seasonChristmas') : '';
   // Instagram follow QR for the contact button (rendered on the server; no QR code in the browser bundle).
   const igQr = cms.social.instagram ? await QRCode.toString(cms.social.instagram, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#12164a', light: '#ffffff' } }) : '';
   const locale = await getLocale();
@@ -87,6 +90,7 @@ export default async function BrandLayout({ children, params }: { children: Reac
     user: customer ? { name: customer.name, phone: customer.phone, email: customer.email } : null,
     locale,
     payLater,
+    season: seasonLabel,
     labels: {
       track: t('trackOrder'),
       language: t('language'),
@@ -150,13 +154,13 @@ export default async function BrandLayout({ children, params }: { children: Reac
   };
   const sky = key === 'skywood';
   return (
-    <div className={`brand-root ${archivo.variable} ${fraunces.variable}`} data-brand={key} style={themeVars(brand)}>
+    <div className={`brand-root ${archivo.variable} ${fraunces.variable}`} data-brand={key} data-season={season ?? undefined} style={themeVars(brand)}>
       <MessagesProvider messages={clientMessages(locale)}>
       <ToastProvider>
         <a href="#main" className="skip">
           {t('skipToContent')}
         </a>
-        <AppBar brand={key} brandName={brand.name} searchLabel={t('searchShort')} menu={sky ? <SkywoodMobileMenu {...menu} /> : <MrukMobileMenu {...menu} />} />
+        <AppBar brand={key} brandName={brand.name} searchLabel={t('searchShort')} season={seasonLabel} menu={sky ? <SkywoodMobileMenu {...menu} /> : <MrukMobileMenu {...menu} />} />
         {sky ? <SkywoodHeader {...header} /> : <MrukHeader {...header} />}
         <main id="main">{children}</main>
         <Footer brand={brand} cats={cats} t={t} social={cms.social} payLater={payLater} />

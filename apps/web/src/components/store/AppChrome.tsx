@@ -1,16 +1,18 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { SeasonMark } from './brands/SeasonMark';
 import { BagIcon, GridIcon, HomeIcon, SearchIcon, UserIcon } from '../icons';
 
 /** Phone header (<768px): menu drawer, logo, search. Everything else lives in the drawer. */
-export function AppBar({ brand, brandName, menu, searchLabel }: { brand: 'mruk' | 'skywood'; brandName: string; menu?: React.ReactNode; searchLabel: string }) {
+export function AppBar({ brand, brandName, menu, searchLabel, season }: { brand: 'mruk' | 'skywood'; brandName: string; menu?: React.ReactNode; searchLabel: string; season?: string }) {
   const sky = brand === 'skywood';
   return (
     <header className={`appbar appbar-${brand} m-only`}>
       {menu}
       <Link href={`/${brand}`} className="appbar-logo" aria-label={`${brandName} home`}>
         <img src={sky ? '/brand/skywood.png' : '/brand/mruk.png'} alt={brandName} width={sky ? 98 : 41} height={28} />
+        {season && <SeasonMark label={season} />}
       </Link>
       <Link href={`/${brand}/search`} className="appbar-search" aria-label={searchLabel}>
         <SearchIcon size={20} color="currentColor" />

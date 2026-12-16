@@ -1,3 +1,4 @@
+import { seasonOf } from '@/server/season';
 import { MrukHome } from '@/components/store/brands/mruk/Home';
 import type { HeroLabels, HeroSlideView } from '@/components/store/brands/shared';
 import { SkywoodHome } from '@/components/store/brands/skywood/Home';
@@ -30,6 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ brand: st
 export default async function BrandHome({ params }: { params: Promise<{ brand: string }> }) {
   const { brand: key } = (await params) as { brand: BrandKey };
   const [brand, cms, cats, products, bundles, suppliers, flash, compare, t, payLater] = await Promise.all([getBrand(key), getCms(key), getCategories(key), getProducts(key), getBundles(key), getSuppliers(key), getFlashDeals(key), getCompareIds(key), getT(), payLaterOn(key)]);
+  const season = await seasonOf(key);
   const b = `/${key}`;
   const byId = (id: string) => products.find((p) => p.id === id);
   const slides: HeroSlideView[] = cms.hero
@@ -101,7 +103,7 @@ export default async function BrandHome({ params }: { params: Promise<{ brand: s
   return (
     <>
       {ld}
-      <MrukHome {...common} flash={flash} focus={focus} offer={cms.offer} />
+      <MrukHome {...common} flash={flash} focus={focus} offer={cms.offer} season={season === 'christmas'} />
       {awards}
     </>
   );

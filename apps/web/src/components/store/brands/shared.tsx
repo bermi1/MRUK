@@ -57,6 +57,8 @@ export interface HeaderProps {
   locale: 'en' | 'sw';
   /** Admin switch: false hides every Pay Later entry and monthly price. */
   payLater: boolean;
+  /** Seasonal theme label beside the logo (e.g. "Christmas"); empty when no theme is on. */
+  season?: string;
   labels: HeaderLabels;
 }
 

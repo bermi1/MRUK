@@ -23,6 +23,7 @@ import { limit } from '@/server/ratelimit';
 import { AMBASSADOR_DEFAULTS, ambassadorTotals, effectivePermissions, permissionOverrides, rolePermissions, normaliseCode, normalizeTzPhone, REGIONS, SHOP_PAYMENT_METHODS, splitRoles, STAFF_ADMIN_PERMISSION, suggestAmbassadorCode } from '@bt/core';
 import { RateLimitError } from '@/server/ratelimit';
 import { setPayLater } from '@/server/paylater';
+import { SEASON_BRANDS, setSeason } from '@/server/season';
 import { recordPayLaterReturn, resolveUnknownLoan, setSettlementStatus } from '@/server/azania-advance';
 import { BRAND_COOKIE, BRANCH_COOKIE, filterCookieValue, newOrdersSnapshot, ticketIssueScope } from '@/server/admin/context';
 import { storePublicImage, storePublicMedia, UploadError } from '@/server/admin/files';
@@ -1060,6 +1061,22 @@ export async function setPayLaterAction(brand: string, enabled: boolean): Promis
   } catch (e) {
     return fail(e);
   }
+}
+
+/**
+ * Settings › Seasonal theme: per-brand Christmas theme On/Off ('settings' permission). Audit-logged and
+ * refreshes the storefront cache (server/season.ts).
+ */
+export async function setSeasonAction(brand: string, on: boolean): Promise<ActionResult<Msg>> {
+  return run('settings', async (ctx) => {
+    const b = z.enum(SEASON_BRANDS).parse(brand);
+    assertBrand(ctx, b);
+    const enabled = z.boolean().parse(on);
+    await setSeason(b, enabled, ctx.email);
+    revalidateAdmin();
+    revalidatePath('/', 'layout');
+    return { message: `Christmas theme is now ${enabled ? 'on' : 'off'} for Mr UK` };
+  });
 }
 
 const NOTIFY_KEYS = ['orders', 'bank', 'stock', 'tickets', 'marketing', 'daily'] as const;
