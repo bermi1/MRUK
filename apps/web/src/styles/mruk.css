@@ -1426,7 +1426,7 @@
 .mv7-offer-img .pimg > img { filter: drop-shadow(0 20px 24px rgba(29, 35, 102, 0.14)); transition: transform 0.8s var(--ease); }
 .mv7-offer:hover .pimg > img { transform: scale(1.04) translateY(-4px); }
 .mv7-offer:hover .i-arrow { transform: translateX(3px); }
-.mv7-hero-prod { display: flex; align-items: center; gap: 14px; padding: 10px 18px 10px 10px; border-radius: 20px; background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: #fff; max-width: 360px; animation: mv7Up 0.8s 0.4s var(--ease) both; }
+.mv7-hero-prod { display: flex; align-items: center; gap: 14px; padding: 10px 18px 10px 10px; border-radius: 20px; background: rgba(20, 25, 78, 0.62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: #fff; max-width: 360px; animation: mv7Up 0.8s 0.4s var(--ease) both; }
 .mv7-hero-prod-img { width: 76px; height: 76px; flex: none; border-radius: 14px; overflow: hidden; background: rgba(255, 255, 255, 0.92); }
 .mv7-hero-prod-img .pimg { width: 100%; height: 100%; background: transparent; }
 .mv7-hero-prod-t { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.3; }
@@ -1537,6 +1537,7 @@
   .mv7 .mv-films .mu-btn-sky { background: var(--mu-navy); color: #fff; }
   .mv7 .mv-films .mu-btn-ghost { color: var(--mu-navy); box-shadow: inset 0 0 0 1px #c9d3e6; }
   .mv7 .mv-films .mv7-hero-prod { color: var(--mu-navy); background: var(--mu-cloud); box-shadow: inset 0 0 0 1px #e1ebf5; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .mv7 .mv-films .mv7-hero-prod-t small { color: #0b5f8a; } /* readable on the light card (AA) */
   .mv7 .mv-films .mv-film-pause { color: var(--mu-navy); background: var(--mu-cloud); box-shadow: inset 0 0 0 1px #c9d3e6; }
 }
 /* Calm type on shared components inside Mr UK pages (UI 500, prices 600) */
@@ -1705,3 +1706,11 @@
 [data-brand='mruk'][data-season='christmas'] .mv7-pl .mv7-step-n { box-shadow: inset 0 0 0 1px var(--xm-gold); color: var(--xm-gold); }
 [data-brand='mruk'][data-season='christmas'] .mv7-visit .mv7-kicker { color: var(--xm-gold); }
 [data-brand='mruk'][data-season='christmas'] .mu-foot { box-shadow: inset 0 3px 0 rgba(236, 199, 122, 0.55); }
+
+/* QA 2026-12: phone touch targets of at least 44px on Mr UK (WCAG 2.5.5 / project gate). */
+@media (max-width: 767px) {
+  [data-brand='mruk'] .cmp-tag { min-height: 44px; padding: 10px 14px; }
+  [data-brand='mruk'] .also-wa { min-height: 44px; display: inline-flex; align-items: center; }
+  [data-brand='mruk'] .chip { min-height: 44px; }
+  [data-brand='mruk'] .appbar-logo { min-width: 44px; justify-content: center; }
+}
