@@ -434,6 +434,7 @@ async function syncTokens() {
   await syncDescriptionFeed();
   await syncPriceOnRequest();
   await syncPriceUpdate();
+  await syncDemoCleanup();
 }
 
 /**
@@ -467,6 +468,41 @@ async function syncPriceOnRequest() {
  * Sets the price on products that still have none (never overwrites a price staff entered), publishes them with stock 10 when
  * they have no stock, and hides the models the client marked discontinued or duplicate. Audited; runs once per version.
  */
+const DEMO_FLASH: [string, string, number][] = [
+    ['mruk', 'mruk-uk-f215-30-4dl-wd', 15],
+    ['mruk', 'mruk-uk-g5500q', 10],
+    ['mruk', 'mruk-uk-55-smart', 12],
+    ['mruk', 'mruk-uk-90wm', 8],
+    ['skywood', 'skywood-sky-50-5bi', 15],
+    ['skywood', 'skywood-csdc-18k', 10],
+    ['skywood', 'skywood-sky-em19a01', 12],
+    ['skywood', 'skywood-q9', 8],
+];
+/**
+ * One-time removal of demo offers and demo reviews from the live store (runs only on Vercel, where the shared
+ * production database lives; local and e2e databases keep their demo data). The prototype seed created random star
+ * ratings and review counts, four "Flash deal" discounts per brand, demo discount codes with made-up usage, and
+ * "Bestseller"/"Popular" badges. None were approved by the client. Staff-created promotions and codes are untouched.
+ */
+const DEMO_CLEANUP_KEY = 'demoOffersCleanup.version';
+const DEMO_CLEANUP_VERSION = 'demo-cleanup-1';
+async function syncDemoCleanup() {
+  if (!process.env.VERCEL) return;
+  const done = await prisma.setting.findUnique({ where: { key: DEMO_CLEANUP_KEY } });
+  if ((done?.value as { version?: string } | null)?.version === DEMO_CLEANUP_VERSION) {
+    console.log(`Demo cleanup ${DEMO_CLEANUP_VERSION} already applied.`);
+    return;
+  }
+  const flash = await prisma.promotion.updateMany({ where: { kind: 'flash', title: 'Flash deal', active: true, OR: DEMO_FLASH.map(([brandKey, productId, percent]) => ({ brandKey, productId, percent })) }, data: { active: false } });
+  const codes = await prisma.discountCode.updateMany({ where: { code: { in: ['SALARY12', 'KITCHEN10', 'POWER15', 'KARIBU10'] }, active: true }, data: { active: false } });
+  const reviews = await prisma.product.updateMany({ where: { reviews: { gt: 0 } }, data: { reviews: 0 } });
+  const badges = await prisma.product.updateMany({ where: { tag: { in: ['Bestseller', 'Popular'] } }, data: { tag: '' } });
+  const value = { version: DEMO_CLEANUP_VERSION, flashOff: flash.count, codesOff: codes.count, reviewsCleared: reviews.count, badgesCleared: badges.count, at: new Date().toISOString() };
+  await prisma.auditLog.create({ data: { actor: 'system:deploy', action: 'catalogue.demo-cleanup', entity: 'Setting', entityId: DEMO_CLEANUP_KEY, diff: value } });
+  await prisma.setting.upsert({ where: { key: DEMO_CLEANUP_KEY }, update: { value }, create: { key: DEMO_CLEANUP_KEY, value } });
+  console.log(`Demo cleanup: ${JSON.stringify(value)}`);
+}
+
 const PRICE_UPDATE_KEY = 'priceUpdate.version';
 interface PriceUpdate { version: string; rows: { brandKey: string; productId: string; model: string; retailPrice: number }[]; hide: { brandKey: string; productId: string; model: string; reason: string }[] }
 async function syncPriceUpdate() {
@@ -632,16 +668,7 @@ async function main() {
   for (const s of BT.SUPPLIERS) await prisma.supplier.create({ data: s });
 
   // Promotions: flash deals and discount codes ------------------------------
-  const flashPicks: [string, string, number][] = [
-    ['mruk', 'mruk-uk-f215-30-4dl-wd', 15],
-    ['mruk', 'mruk-uk-g5500q', 10],
-    ['mruk', 'mruk-uk-55-smart', 12],
-    ['mruk', 'mruk-uk-90wm', 8],
-    ['skywood', 'skywood-sky-50-5bi', 15],
-    ['skywood', 'skywood-csdc-18k', 10],
-    ['skywood', 'skywood-sky-em19a01', 12],
-    ['skywood', 'skywood-q9', 8],
-  ];
+  const flashPicks = DEMO_FLASH;
   for (const [brandKey, productId, percent] of flashPicks) {
     await prisma.promotion.create({ data: { brandKey, kind: 'flash', productId, percent, title: 'Flash deal', active: true } });
   }
