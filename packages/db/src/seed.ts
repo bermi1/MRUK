@@ -114,6 +114,29 @@ const CUSTOMERS = [
   ['Elia Swai', '+255743550019', 'Mwanza', 'TRA', 'Auditor', 1_900_000],
 ] as const;
 
+/** Demo support tickets created by the fresh seed (TK-4100…), also used by the one-time production reset. */
+const DEMO_TICKETS = [
+  ['mruk', 'Repair', 'Neema Mushi', '+255754000214', 'mruk-uk-f275-58-5di0wd', 'Fridge is not cooling on the bottom shelf since yesterday.', 'new'],
+  ['skywood', 'Installation', 'John Kimaro', '+255713441902', 'skywood-csdc-12k', 'Need installation for the 12,000 BTU AC in Arusha.', 'open'],
+  ['mruk', 'Warranty claim', 'Hamisi Juma', '+255786021993', 'mruk-uk-g3500q', 'Generator stops after 2 hours of running.', 'new'],
+  ['skywood', 'Delivery', 'Peter Lyimo', '+255684330118', 'skywood-s-06', 'When will my order arrive in Mwanza?', 'resolved'],
+] as const;
+
+/** Demo marketing subscribers created by the fresh seed, also used by the one-time production reset. */
+const DEMO_SUBS = [
+  ['mruk', 'Neema Mushi', '+255754000214', '', 'footer', 3, true],
+  ['mruk', 'Fatma Ali', '+255765902331', 'fatma.ali@example.co.tz', 'checkout', 8, true],
+  ['mruk', 'Baraka Temba', '+255622781004', '', 'home', 15, true],
+  ['mruk', 'Zuhura Omari', '+255718300412', 'zuhura@example.co.tz', 'signup', 22, true],
+  ['mruk', 'Khamis Abdallah', '+255677120998', '', 'footer', 38, true],
+  ['mruk', 'Lucy Shirima', '', 'lucy.shirima@example.co.tz', 'home', 45, true],
+  ['mruk', 'Omari Said', '+255759004127', '', 'footer', 50, false],
+  ['skywood', 'John Kimaro', '+255713441902', '', 'footer', 2, true],
+  ['skywood', 'Mariam Kessy', '+255658113402', 'mariam.kessy@example.co.tz', 'checkout', 9, true],
+  ['skywood', 'Salome Mrema', '+255746551203', '', 'home', 19, true],
+  ['skywood', 'Abdul Rashid', '', 'abdul.rashid@example.co.tz', 'signup', 41, true],
+] as const;
+
 const brandTokens = (b: Record<string, string>, key: 'mruk' | 'skywood') => ({ primary: b.primary, dark: b.dark, soft: b.soft, ink: b.ink, accent: b.accent, hi: b.hi, r: b.r, rs: b.rs, head: b.head, track: b.track, logo: BRAND_LOGO[key] });
 
 /**
@@ -435,6 +458,8 @@ async function syncTokens() {
   await syncPriceOnRequest();
   await syncPriceUpdate();
   await syncDemoCleanup();
+  await syncProdReset();
+  await syncSeasonLaunch();
 }
 
 /**
@@ -501,6 +526,146 @@ async function syncDemoCleanup() {
   await prisma.auditLog.create({ data: { actor: 'system:deploy', action: 'catalogue.demo-cleanup', entity: 'Setting', entityId: DEMO_CLEANUP_KEY, diff: value } });
   await prisma.setting.upsert({ where: { key: DEMO_CLEANUP_KEY }, update: { value }, create: { key: DEMO_CLEANUP_KEY, value } });
   console.log(`Demo cleanup: ${JSON.stringify(value)}`);
+}
+
+/**
+ * One-time wipe of the demo operational data the fresh seed loaded into the live database (runs only on Vercel;
+ * local and e2e databases keep their demo data). Only rows carrying the seed's own markers are deleted, so real
+ * orders, customers and tickets placed since the store went live survive:
+ *   - orders: seed number range (MU-10420…10482, SW-20330…20391) AND "<region> — demo address" AND a seed customer
+ *     phone, plus the two fixed docs orders MU-10482 / SW-20391 (Asha Said, MOCK-<number> payment);
+ *     their items, events, payments, invoices, Pay Later loans, settlements, applications and contracts go with them;
+ *   - tickets: TK-4100…4103 with the seed phone; customers: a seed phone with a "— demo address" (kept, minus the demo
+ *     address, when they also have a non-demo order); subscribers: the seed list (brand + name + phone/email);
+ *   - the seed's "Weekend generator offer" campaign, campaign sends to demo people, loyalty rows of demo orders and
+ *     customers, carts of deleted customers, and staff tasks linked to any deleted order, ticket or campaign.
+ * Catalogue, CMS, settings, promotions, staff, roles, suppliers and the audit log are never touched. Counters are
+ * cleared (the app then starts at its own default) only when no surviving row uses that series. Logs counts only.
+ */
+const PROD_RESET_KEY = 'prodReset.version';
+const PROD_RESET_VERSION = 'prod-reset-1';
+const DEMO_ADDRESS = ' — demo address';
+const DEMO_CAMPAIGN = { name: 'Weekend generator offer', message: 'Hi {name}, 15% off generators this weekend with code {code}.' };
+const inRange = (n: string, prefix: string, lo: number, hi: number) => {
+  const m = new RegExp(`^${prefix}-(\\d+)$`).exec(n);
+  return !!m && Number(m[1]) >= lo && Number(m[1]) <= hi;
+};
+function isDemoOrder(o: { number: string; contactPhone: string; contactName: string; addressLine: string; payments: { reference: string }[] }): boolean {
+  const phones = new Set<string>(CUSTOMERS.map((c) => c[1]));
+  if ((o.number === 'MU-10482' || o.number === 'SW-20391') && o.contactName === 'Asha Said' && o.contactPhone === '+255777210554') return o.payments.some((p) => p.reference === `MOCK-${o.number}`);
+  const ranged = inRange(o.number, 'MU', 10_420, 10_482) || inRange(o.number, 'SW', 20_330, 20_391);
+  return ranged && phones.has(o.contactPhone) && o.addressLine.endsWith(DEMO_ADDRESS);
+}
+async function syncProdReset() {
+  if (!process.env.VERCEL) return;
+  const done = await prisma.setting.findUnique({ where: { key: PROD_RESET_KEY } });
+  if ((done?.value as { version?: string } | null)?.version === PROD_RESET_VERSION) {
+    console.log(`Production reset ${PROD_RESET_VERSION} already applied.`);
+    return;
+  }
+  const phones = CUSTOMERS.map((c) => c[1] as string);
+  const counts = await prisma.$transaction(
+    async (tx) => {
+      // Orders ------------------------------------------------------------------------------------
+      const candidates = await tx.order.findMany({
+        where: { OR: [{ number: { in: ['MU-10482', 'SW-20391'] } }, { contactPhone: { in: phones }, addressLine: { endsWith: DEMO_ADDRESS } }] },
+        select: { id: true, number: true, contactPhone: true, contactName: true, addressLine: true, payments: { select: { reference: true } } },
+      });
+      const orders = candidates.filter(isDemoOrder);
+      const orderIds = orders.map((o) => o.id);
+      const numbers = orders.map((o) => o.number);
+      const loans = await tx.advanceLoan.findMany({ where: { orderId: { in: orderIds } }, select: { id: true } });
+      const apps = await tx.salaryAdvanceApplication.findMany({ where: { orderId: { in: orderIds } }, select: { id: true } });
+      const c: Record<string, number> = {};
+      c.settlements = (await tx.loanSettlement.deleteMany({ where: { advanceLoanId: { in: loans.map((l) => l.id) } } })).count;
+      c.loans = (await tx.advanceLoan.deleteMany({ where: { id: { in: loans.map((l) => l.id) } } })).count;
+      c.contracts = (await tx.contract.deleteMany({ where: { applicationId: { in: apps.map((a) => a.id) } } })).count;
+      c.instalments = (await tx.instalmentSchedule.deleteMany({ where: { applicationId: { in: apps.map((a) => a.id) } } })).count;
+      c.applications = (await tx.salaryAdvanceApplication.deleteMany({ where: { id: { in: apps.map((a) => a.id) } } })).count;
+      c.invoices = (await tx.invoice.deleteMany({ where: { orderId: { in: orderIds } } })).count;
+      c.payments = (await tx.payment.deleteMany({ where: { orderId: { in: orderIds } } })).count;
+      c.orderEvents = (await tx.orderEvent.deleteMany({ where: { orderId: { in: orderIds } } })).count;
+      c.orderItems = (await tx.orderItem.deleteMany({ where: { orderId: { in: orderIds } } })).count;
+      c.loyaltyOfOrders = (await tx.loyaltyLedger.deleteMany({ where: { orderId: { in: orderIds } } })).count;
+      c.orders = (await tx.order.deleteMany({ where: { id: { in: orderIds } } })).count;
+
+      // Tickets ------------------------------------------------------------------------------------
+      const tickets = (await tx.ticket.findMany({ where: { number: { in: ['TK-4100', 'TK-4101', 'TK-4102', 'TK-4103'] } }, select: { id: true, number: true, phone: true, name: true } })).filter((t) =>
+        DEMO_TICKETS.some(([, , name, phone]) => t.phone === phone && t.name === name),
+      );
+      const ticketIds = tickets.map((t) => t.id);
+      c.ticketMessages = (await tx.ticketMessage.deleteMany({ where: { ticketId: { in: ticketIds } } })).count;
+      c.tickets = (await tx.ticket.deleteMany({ where: { id: { in: ticketIds } } })).count;
+
+      // Customers: a seed phone with the seed's demo address. Kept (without the demo address) if they have a real order.
+      const demoCustomers = await tx.customer.findMany({ where: { phone: { in: phones }, addresses: { some: { line: { endsWith: DEMO_ADDRESS } } } }, select: { id: true, _count: { select: { orders: true } } } });
+      const gone = demoCustomers.filter((x) => x._count.orders === 0).map((x) => x.id);
+      c.customersKept = demoCustomers.length - gone.length;
+      c.addresses = (await tx.address.deleteMany({ where: { customerId: { in: demoCustomers.map((x) => x.id) }, line: { endsWith: DEMO_ADDRESS } } })).count;
+
+      // Marketing ---------------------------------------------------------------------------------
+      const subs = (await tx.subscriber.findMany({ select: { id: true, brandKey: true, name: true, phone: true, email: true } })).filter((s) =>
+        DEMO_SUBS.some(([b, name, phone, email]) => s.brandKey === b && s.name === name && (phone ? s.phone === phone : s.email === email)),
+      );
+      const subIds = subs.map((s) => s.id);
+      const camps = await tx.campaign.findMany({ where: { name: DEMO_CAMPAIGN.name, message: DEMO_CAMPAIGN.message, promoCode: 'POWER15' }, select: { id: true } });
+      const campIds = camps.map((x) => x.id);
+      c.campaignSends = (await tx.campaignSend.deleteMany({ where: { OR: [{ campaignId: { in: campIds } }, { subscriberId: { in: subIds } }, { customerId: { in: gone } }] } })).count;
+      c.campaigns = (await tx.campaign.deleteMany({ where: { id: { in: campIds } } })).count;
+      c.subscribers = (await tx.subscriber.deleteMany({ where: { id: { in: subIds } } })).count;
+      c.loyaltyOfCustomers = (await tx.loyaltyLedger.deleteMany({ where: { customerId: { in: gone } } })).count;
+      c.carts = (await tx.cart.deleteMany({ where: { customerId: { in: gone } } })).count;
+      c.sessions = (await tx.session.deleteMany({ where: { customerId: { in: gone } } })).count;
+      c.customers = (await tx.customer.deleteMany({ where: { id: { in: gone } } })).count;
+
+      // Staff tasks linked to anything deleted (open and done).
+      c.staffTasks = (
+        await tx.staffTask.deleteMany({ where: { OR: [{ entity: 'Order', entityId: { in: numbers } }, { entity: 'Ticket', entityId: { in: ticketIds } }, { entity: 'Campaign', entityId: { in: campIds } }] } })
+      ).count;
+
+      // Counters: cleared only when no surviving row uses the series (the app then starts at its own default).
+      const cleared: string[] = [];
+      const series: [string, () => Promise<number>][] = [
+        ['order:mruk', () => tx.order.count({ where: { brandKey: 'mruk' } })],
+        ['order:skywood', () => tx.order.count({ where: { brandKey: 'skywood' } })],
+        ['invoice', () => tx.invoice.count()],
+        ['ticket', () => tx.ticket.count()],
+        ['contract', () => tx.salaryAdvanceApplication.count()],
+      ];
+      for (const [key, left] of series) {
+        if ((await left()) > 0) continue;
+        if ((await tx.counter.deleteMany({ where: { key } })).count) cleared.push(key);
+      }
+      return { ...c, countersCleared: cleared };
+    },
+    { timeout: 120_000, maxWait: 30_000 },
+  );
+  const value = { version: PROD_RESET_VERSION, at: new Date().toISOString(), ...counts };
+  await prisma.auditLog.create({ data: { actor: 'system:deploy', action: 'ops.prod-reset', entity: 'Setting', entityId: PROD_RESET_KEY, diff: value } });
+  await prisma.setting.upsert({ where: { key: PROD_RESET_KEY }, update: { value }, create: { key: PROD_RESET_KEY, value } });
+  console.log(`Production reset: ${JSON.stringify(value)}`);
+}
+
+/**
+ * Launch: switch the Mr UK Christmas theme ON once (same Setting and format as Admin › Settings › Seasonal theme).
+ * Runs one time only (Setting "seasonLaunch.version"), so staff can switch it off afterwards and it stays off.
+ */
+const SEASON_LAUNCH_KEY = 'seasonLaunch.version';
+const SEASON_LAUNCH_VERSION = 'season-launch-1';
+async function syncSeasonLaunch() {
+  if (!process.env.VERCEL) return;
+  const done = await prisma.setting.findUnique({ where: { key: SEASON_LAUNCH_KEY } });
+  if ((done?.value as { version?: string } | null)?.version === SEASON_LAUNCH_VERSION) {
+    console.log(`Season launch ${SEASON_LAUNCH_VERSION} already applied.`);
+    return;
+  }
+  const actor = 'system:season-launch';
+  const at = new Date().toISOString();
+  const season = { theme: 'christmas', updatedBy: actor, at };
+  await prisma.setting.upsert({ where: { key: 'season.mruk' }, update: { value: season }, create: { key: 'season.mruk', value: season } });
+  await prisma.auditLog.create({ data: { actor, action: 'season.christmas.on', entity: 'Setting', entityId: 'season.mruk', diff: { theme: 'christmas', version: SEASON_LAUNCH_VERSION } } });
+  await prisma.setting.upsert({ where: { key: SEASON_LAUNCH_KEY }, update: { value: { version: SEASON_LAUNCH_VERSION, at } }, create: { key: SEASON_LAUNCH_KEY, value: { version: SEASON_LAUNCH_VERSION, at } } });
+  console.log('Season launch: Mr UK Christmas theme switched on (staff can switch it off in Admin › Settings).');
 }
 
 const PRICE_UPDATE_KEY = 'priceUpdate.version';
@@ -864,30 +1029,13 @@ async function main() {
   }
 
   // Tickets ---------------------------------------------------------------
-  const tickets = [
-    ['mruk', 'Repair', 'Neema Mushi', '+255754000214', 'mruk-uk-f275-58-5di0wd', 'Fridge is not cooling on the bottom shelf since yesterday.', 'new'],
-    ['skywood', 'Installation', 'John Kimaro', '+255713441902', 'skywood-csdc-12k', 'Need installation for the 12,000 BTU AC in Arusha.', 'open'],
-    ['mruk', 'Warranty claim', 'Hamisi Juma', '+255786021993', 'mruk-uk-g3500q', 'Generator stops after 2 hours of running.', 'new'],
-    ['skywood', 'Delivery', 'Peter Lyimo', '+255684330118', 'skywood-s-06', 'When will my order arrive in Mwanza?', 'resolved'],
-  ] as const;
+  const tickets = DEMO_TICKETS;
   for (const [brandKey, issue, name, phone, productId, description, status] of tickets) {
     await prisma.ticket.create({ data: { number: `TK-${counters.ticket++}`, brandKey, issue, name, phone, productId, description, status, messages: { create: { author: name, body: description } } } });
   }
 
   // Marketing: demo subscribers and loyalty points for delivered orders --------------
-  const subs = [
-    ['mruk', 'Neema Mushi', '+255754000214', '', 'footer', 3, true],
-    ['mruk', 'Fatma Ali', '+255765902331', 'fatma.ali@example.co.tz', 'checkout', 8, true],
-    ['mruk', 'Baraka Temba', '+255622781004', '', 'home', 15, true],
-    ['mruk', 'Zuhura Omari', '+255718300412', 'zuhura@example.co.tz', 'signup', 22, true],
-    ['mruk', 'Khamis Abdallah', '+255677120998', '', 'footer', 38, true],
-    ['mruk', 'Lucy Shirima', '', 'lucy.shirima@example.co.tz', 'home', 45, true],
-    ['mruk', 'Omari Said', '+255759004127', '', 'footer', 50, false],
-    ['skywood', 'John Kimaro', '+255713441902', '', 'footer', 2, true],
-    ['skywood', 'Mariam Kessy', '+255658113402', 'mariam.kessy@example.co.tz', 'checkout', 9, true],
-    ['skywood', 'Salome Mrema', '+255746551203', '', 'home', 19, true],
-    ['skywood', 'Abdul Rashid', '', 'abdul.rashid@example.co.tz', 'signup', 41, true],
-  ] as const;
+  const subs = DEMO_SUBS;
   const custByPhone = new Map(customers.map((c) => [c.phone, c.id]));
   for (const [brandKey, name, phone, email, source, daysAgo, active] of subs) {
     const at = new Date(Date.now() - daysAgo * 86_400_000);

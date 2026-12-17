@@ -4,7 +4,8 @@
  *   1. prisma db push  — create/update tables (refuses changes that would lose data)
  *   2. lock the Supabase Data API: enable Row Level Security on every table and
  *      revoke access for the public API roles (the app connects as the owner, which bypasses RLS)
- *   3. load the demo catalogue and data only when the database is empty
+ *   3. load the catalogue (and, on an empty database, the demo data, which the one-time production
+ *      reset in seed.ts removes again on Vercel)
  */
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -105,6 +106,8 @@ async function main() {
   if (brands === 0) {
     console.log('[db:deploy] Empty database — loading demo data…');
     execSync('tsx src/seed.ts', { stdio: 'inherit', env: { ...process.env, DATABASE_URL: process.env.DIRECT_URL } });
+    // On Vercel the one-time syncs (production reset of the demo orders, launch settings) apply straight away.
+    if (process.env.VERCEL) execSync('tsx src/seed.ts --tokens', { stdio: 'inherit', env: { ...process.env, DATABASE_URL: process.env.DIRECT_URL } });
   } else {
     console.log('[db:deploy] Data already present — not seeding.');
     // Design tokens live in the handoff file; keep the live brands in step with it.
