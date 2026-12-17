@@ -27,6 +27,6 @@ Consolidated questions for **Azania Bank (A)** and the **client (C)**. Until ans
 Existing storefront/FAQ text predates the Partner Advance API and must be updated when Pay Later is switched on:
 - Terms "3, 6 or 12 months" (`apps/web/src/lib/i18n.ts`, `apps/web/src/lib/content.ts` FAQ) vs confirmed **1, 2 or 3 months**.
 - Flow "share employer details, sign the agreement, Azania reviews, notified by SMS" vs confirmed **account number + SMS code, instant approval**.
-- Privacy notice (`apps/web/src/app/privacy/page.tsx`) lists NIDA, employer, check number, job title and net salary for Pay Later; the new flow collects only the account number (stored encrypted, last 4 shown).
+- Privacy notice updated (Dec 2026) to the account-number-only Pay Later flow; old-flow records are noted as kept under retention.
 - `docs/data-retention.md` covers the old application model; add the AdvanceLoan / LoanSettlement records.
 - `packages/core/src/azania-advance.ts` refers to `docs/integrations/AZANIA-ADVANCE.md`, which does not exist.

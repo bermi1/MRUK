@@ -21,7 +21,7 @@ Sidebar today (owner view), in order: MY WORK Dashboard, My tasks · SALES Order
 | My tasks `/admin/tasks` | dashboard | Tasks routed to me / my team / all teams | Take it, Mark done, Notification settings |
 | Orders `/admin/orders` | orders (+ .write/.confirm/.dispatch, payments.approve) | 10 status tabs (incl. legacy "Bank review"), order detail with timeline | Next status step, Print note, Send invoice by WhatsApp / SMS, View invoice |
 | Invoices `/admin/invoices` (+ `/new`) | invoices (+ .write) | Ledger, tabs Issued / Paid / Void | + Create invoice, Download PDF, Send by WhatsApp / SMS, Mark paid / Void |
-| Salary Advance `/admin/advance` | advance (+ .write) | **Legacy** SSO + PIN applications (only the Azania mini app still creates them); kanban Submitted / Approved / Disbursed / Repaying | Decide application, Pay Later status |
+| Salary Advance `/admin/advance` | advance (+ .write) | **Legacy** SSO + PIN applications (read-only history; no screen creates them any more); kanban Submitted / Approved / Disbursed / Repaying | Decide application, Pay Later status |
 | Azania settlements `/admin/settlements` | advance (+ .write) | Needs bank check, daily batches, returns after delivery | Booked / Not booked, Mark batch settled, Settled, Dispute, Record return, CSV |
 | Pay Later loans `/admin/loans` | loans | Loan KPIs, Needs attention, loans per day, aging, tenor, category, top products, all loan orders | Check with bank / Chase settlement (links to settlements), Export CSV |
 | Customers `/admin/customers` (+ `/[id]`) | customers | Customer list; detail with orders, marketing preferences, points ledger | Search; adjust points (marketing.write) |
