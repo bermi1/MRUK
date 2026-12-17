@@ -54,7 +54,7 @@ const optInt = (min: number, max: number) =>
 
 const audienceZ = z.object({
   type: z.enum(['subscribers', 'customers', 'all', 'upload']),
-  /** Uploaded list (type "upload"); count/source/fileName are filled in on the server. */
+  /** Uploaded list (type "upload"); count/source are filled in on the server. */
   list: z.object({ id: idZ }).strip().optional(),
   filters: z
     .object({
@@ -78,8 +78,8 @@ export async function audienceCountAction(brand: string, channel: string, audien
     assertBrand(ctx, b);
     let a = audienceZ.parse(audience) as Audience;
     if (a.type === 'upload' && a.list?.id) {
-      const l = await prisma.recipientList.findUnique({ where: { id: a.list.id }, select: { source: true, fileName: true, count: true } });
-      if (l) a = { ...a, list: { id: a.list.id, count: l.count, source: l.source === 'csv' ? 'csv' : 'paste', ...(l.fileName ? { fileName: l.fileName } : {}) } };
+      const l = await prisma.recipientList.findUnique({ where: { id: a.list.id }, select: { source: true, count: true } });
+      if (l) a = { ...a, list: { id: a.list.id, count: l.count, source: l.source === 'csv' ? 'csv' : 'paste' } };
     }
     const r = await resolveAudience(b, channelZ.parse(channel), a);
     return { count: r.recipients.length, optedOut: r.optedOut, label: describeAudience(a) };
@@ -120,7 +120,7 @@ async function attachList(ctx: StaffContext, p: z.infer<typeof campaignZ>): Prom
   if (!l || l.purgedAt || l.brandKey !== p.brand) throw new Error('This list has expired or is for another brand. Upload the numbers again.');
   if (l.campaignId) throw new Error('This list is already used by another campaign. Upload the numbers again.');
   if (!l.count) throw new Error('The list has no numbers that can receive SMS');
-  return { type: 'upload', filters: {}, list: { id: l.id, count: l.count, source: l.source === 'csv' ? 'csv' : 'paste', ...(l.fileName ? { fileName: l.fileName } : {}) } };
+  return { type: 'upload', filters: {}, list: { id: l.id, count: l.count, source: l.source === 'csv' ? 'csv' : 'paste' } };
 }
 
 export async function saveCampaignAction(input: unknown): Promise<ActionResult<Msg & { id?: string }>> {

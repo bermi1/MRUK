@@ -53,7 +53,7 @@ test('marketing uploads numbers (paste and CSV), confirms consent and sends a bu
   await expect(preview).toContainText('2 valid numbers · 1 invalid · 1 duplicate removed · 1 opted out (excluded)');
   await preview.getByText('Show invalid rows').click();
   await expect(preview.locator('tbody tr')).toContainText(['6']);
-  await expect(page.getByTestId('audience-count')).toContainText('2 recipients · Uploaded numbers (CSV xmas-list.csv, 2)');
+  await expect(page.getByTestId('audience-count')).toContainText('2 recipients · Uploaded numbers (CSV, 2)');
 
   // 2. Message with {name}, live segment counter, opt-out line in the preview, test send.
   await page.getByLabel('Message', { exact: true }).fill('Hi {name}, Christmas offers in all Mr UK stores this week.');

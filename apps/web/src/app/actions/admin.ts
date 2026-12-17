@@ -926,6 +926,12 @@ async function assertCanTouchStaff(ctx: StaffContext, target?: { roleId: string;
   if (!ids.length) return;
   const full = await prisma.role.count({ where: { id: { in: ids }, permissions: { has: '*' } } });
   if (full) throw new AuthError('Only an Admin can manage full-access accounts or give full access');
+  if (!newRoles.length) return;
+  // A non-Admin may only hand out role packs whose permissions they hold themselves.
+  const granted = await prisma.role.findMany({ where: { id: { in: [...new Set(newRoles)] } }, select: { permissions: true } });
+  if (granted.some((r) => r.permissions.some((p) => !ctx.permissions.includes(p)))) {
+    throw new AuthError('You can only give roles whose permissions you already have');
+  }
 }
 
 export async function createStaffAction(fd: FormData): Promise<ActionResult<Msg>> {
