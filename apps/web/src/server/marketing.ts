@@ -10,6 +10,9 @@ import {
   NO_STATS,
   renderMessage,
   usesCode,
+  describeWindow,
+  inSendWindow,
+  nextWindowStart,
   type Audience,
   type AudienceFilters,
   type CampaignChannel,
@@ -19,6 +22,7 @@ import { env } from './env';
 import { integrations } from './integrations';
 import { tiersFor } from './loyalty';
 import { sign, verifySigned } from './session';
+import { listRecipients, purgeLists, sendWindow, smsSenderFor } from './sms-lists';
 import { emitTaskEvent } from './tasks';
 
 /**
@@ -103,7 +107,7 @@ async function subscriberMilestone(brand: Brand) {
   }
 }
 
-type TokenKind = 's' | 'c'; // subscriber | customer
+type TokenKind = 's' | 'c' | 'l'; // subscriber | customer | uploaded-list entry
 
 export function unsubscribeToken(brand: Brand, kind: TokenKind, id: string): string {
   return `${kind}.${id}.${sign(`unsub:${brand}:${kind}:${id}`)}`;
@@ -114,7 +118,7 @@ export function unsubscribeUrl(brand: Brand, kind: TokenKind, id: string): strin
 }
 
 export function parseUnsubscribeToken(brand: Brand, token: string | null | undefined): { kind: TokenKind; id: string } | null {
-  const m = /^([sc])\.([A-Za-z0-9_-]{1,40})\.([A-Za-z0-9_-]{20,64})$/.exec(token ?? '');
+  const m = /^([scl])\.([A-Za-z0-9_-]{1,40})\.([A-Za-z0-9_-]{20,64})$/.exec(token ?? '');
   if (!m) return null;
   const [, kind, id, sig] = m as unknown as [string, TokenKind, string, string];
   return verifySigned(`unsub:${brand}:${kind}:${id}`, sig) ? { kind, id } : null;
@@ -139,6 +143,12 @@ export async function unsubscribeByToken(brand: Brand, token: string): Promise<b
     const s = await prisma.subscriber.findUnique({ where: { id: t.id } });
     if (!s || s.brandKey !== brand) return false;
     await suppress(brand, { phone: s.phone, email: s.email, customerId: s.customerId });
+    return true;
+  }
+  if (t.kind === 'l') {
+    const e = await prisma.recipientListEntry.findUnique({ where: { id: t.id }, select: { phone: true, list: { select: { brandKey: true } } } });
+    if (!e || e.list.brandKey !== brand) return false;
+    await suppress(brand, { phone: e.phone });
     return true;
   }
   const c = await prisma.customer.findUnique({ where: { id: t.id } });
@@ -167,6 +177,8 @@ export interface Recipient {
   name: string;
   subscriberId: string | null;
   customerId: string | null;
+  /** Uploaded-list entry (audience type "upload"): used for the personal unsubscribe link. */
+  listEntryId?: string | null;
 }
 
 function addressOf(channel: CampaignChannel, p: { phone?: string | null; email?: string | null }): string | null {
@@ -206,6 +218,11 @@ async function statsByPhone(brand: Brand, filters: AudienceFilters): Promise<Map
  * - each address once.
  */
 export async function resolveAudience(brand: Brand, channel: CampaignChannel, audience: Audience): Promise<{ recipients: Recipient[]; optedOut: number }> {
+  if (audience.type === 'upload') {
+    if (channel !== 'sms' || !audience.list?.id) return { recipients: [], optedOut: 0 };
+    const { entries, optedOut } = await listRecipients(brand, audience.list.id);
+    return { recipients: entries.map((e) => ({ address: e.phone, name: e.name, subscriberId: null, customerId: null, listEntryId: e.id })), optedOut };
+  }
   const f = audience.filters ?? {};
   const optIn = channel === 'sms' ? 'smsOptIn' : channel === 'whatsapp' ? 'whatsappOptIn' : 'emailOptIn';
   const [subs, stats] = await Promise.all([
@@ -254,14 +271,14 @@ function mask(channel: CampaignChannel, address: string) {
   return channel === 'email' ? maskEmail(address) : maskTzPhone(address);
 }
 
-async function deliver(channel: CampaignChannel, to: string, subject: string, text: string) {
-  if (channel === 'sms') return integrations.sms.send(to, text);
+async function deliver(brand: Brand, channel: CampaignChannel, to: string, subject: string, text: string) {
+  if (channel === 'sms') return integrations.sms.send(to, text, { sender: smsSenderFor(brand) });
   if (channel === 'whatsapp') return integrations.whatsapp.send(to, text);
   return integrations.email.send(to, subject, text);
 }
 
-export function messageFor(brand: Brand, channel: CampaignChannel, body: string, r: { name: string; subscriberId: string | null; customerId: string | null }, code: string | null): string {
-  const url = r.subscriberId ? unsubscribeUrl(brand, 's', r.subscriberId) : r.customerId ? unsubscribeUrl(brand, 'c', r.customerId) : `${env.APP_URL.replace(/\/$/, '')}/${brand}`;
+export function messageFor(brand: Brand, channel: CampaignChannel, body: string, r: { name: string; subscriberId: string | null; customerId: string | null; listEntryId?: string | null }, code: string | null): string {
+  const url = r.listEntryId ? unsubscribeUrl(brand, 'l', r.listEntryId) : r.subscriberId ? unsubscribeUrl(brand, 's', r.subscriberId) : r.customerId ? unsubscribeUrl(brand, 'c', r.customerId) : `${env.APP_URL.replace(/\/$/, '')}/${brand}`;
   return composeMessage(channel, BRAND_NAMES[brand], renderMessage(body, { name: r.name, code }), url);
 }
 
@@ -302,6 +319,11 @@ export async function sendCampaign(campaignId: string): Promise<{ status: string
   const c = await prisma.campaign.findUniqueOrThrow({ where: { id: campaignId } });
   const brand = c.brandKey as Brand;
   const channel = c.channel as CampaignChannel;
+  if ((c.audience as unknown as Audience).type === 'upload' && !inSendWindow(new Date(), sendWindow)) {
+    const at = nextWindowStart(new Date(), sendWindow);
+    await prisma.campaign.update({ where: { id: c.id }, data: { status: 'scheduled', scheduledAt: at } });
+    throw new CampaignError(`Outside sending hours (${describeWindow(sendWindow)}). Scheduled for ${at.toLocaleString('en-GB', { timeZone: 'Africa/Dar_es_Salaam', dateStyle: 'medium', timeStyle: 'short' })}.`);
+  }
   let code: string | null = null;
   if (c.promoCode) {
     const dc = await usableCode(brand, c.promoCode);
@@ -338,7 +360,7 @@ export async function sendCampaign(campaignId: string): Promise<{ status: string
       let status = 'sent';
       let error: string | null = null;
       try {
-        await deliver(channel, r.address, c.subject || c.name, messageFor(brand, channel, c.message, r, code));
+        await deliver(brand, channel, r.address, c.subject || c.name, messageFor(brand, channel, c.message, r, code));
       } catch (e) {
         status = 'failed';
         error = (e instanceof Error ? e.message : 'Send failed').replace(/\+?\d{9,}/g, '•••').slice(0, 200);
@@ -370,13 +392,18 @@ export async function runDueCampaigns(now = new Date()) {
       if (c) await emitTaskEvent({ type: 'campaign.result', brand: c.brandKey, campaignId: d.id, name: c.name, ok: false });
     }
   }
+  try {
+    await purgeLists(now);
+  } catch (e) {
+    console.error('[cron sms lists]', e instanceof Error ? e.message : 'unknown error');
+  }
   return results;
 }
 
 /** One message to a staff phone/email so they can check the wording before sending. */
 export async function testSend(brand: Brand, channel: CampaignChannel, address: string, body: string, subject: string, code: string | null, staffName: string) {
   const text = messageFor(brand, channel, body, { name: staffName, subscriberId: null, customerId: null }, code);
-  await deliver(channel, address, `[TEST] ${subject || 'Campaign'}`, `[TEST] ${text}`);
+  await deliver(brand, channel, address, `[TEST] ${subject || 'Campaign'}`, `[TEST] ${text}`);
   return text;
 }
 

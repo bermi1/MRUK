@@ -8,13 +8,14 @@ import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { prisma, type Prisma } from '@bt/db';
-import { describeAudience, LOYALTY_TIERS, normaliseEmail, normalizeTzPhone, usesCode, type Audience } from '@bt/core';
+import { BULK_SMS_LIMITS, buildList, csvRows, describeAudience, detectColumns, describeWindow, inSendWindow, LOYALTY_TIERS, nextWindowStart, normaliseEmail, normalizeTzPhone, parseCsv, parsePasted, usesCode, type Audience, type InvalidRow } from '@bt/core';
 import type { ActionResult } from '@/lib/types';
 import { AuthError, requireStaff, type StaffContext } from '@/server/auth';
 import { audit } from '@/server/audit';
 import { adjustPoints } from '@/server/loyalty';
 import { CampaignError, resolveAudience, sendCampaign, testSend, unsubscribeSubscriber, usableCode } from '@/server/marketing';
 import { limit, RateLimitError } from '@/server/ratelimit';
+import { createList, sendWindow, suppressedPhones } from '@/server/sms-lists';
 
 type Msg = { message?: string };
 
@@ -52,7 +53,9 @@ const optInt = (min: number, max: number) =>
   z.preprocess((v) => (v === '' || v === null || v === undefined ? undefined : Number(v)), z.number({ invalid_type_error: 'Enter a number' }).int('Whole numbers only').min(min).max(max).optional());
 
 const audienceZ = z.object({
-  type: z.enum(['subscribers', 'customers', 'all']),
+  type: z.enum(['subscribers', 'customers', 'all', 'upload']),
+  /** Uploaded list (type "upload"); count/source/fileName are filled in on the server. */
+  list: z.object({ id: idZ }).strip().optional(),
   filters: z
     .object({
       boughtCategory: z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(/^[a-z0-9-]{1,40}$/, 'Choose a category').optional()),
@@ -73,7 +76,11 @@ export async function audienceCountAction(brand: string, channel: string, audien
   return run('marketing', async (ctx) => {
     const b = brandZ.parse(brand);
     assertBrand(ctx, b);
-    const a = audienceZ.parse(audience) as Audience;
+    let a = audienceZ.parse(audience) as Audience;
+    if (a.type === 'upload' && a.list?.id) {
+      const l = await prisma.recipientList.findUnique({ where: { id: a.list.id }, select: { source: true, fileName: true, count: true } });
+      if (l) a = { ...a, list: { id: a.list.id, count: l.count, source: l.source === 'csv' ? 'csv' : 'paste', ...(l.fileName ? { fileName: l.fileName } : {}) } };
+    }
     const r = await resolveAudience(b, channelZ.parse(channel), a);
     return { count: r.recipients.length, optedOut: r.optedOut, label: describeAudience(a) };
   });
@@ -100,7 +107,21 @@ const campaignZ = z.object({
     .optional(),
   mode: z.enum(['draft', 'schedule', 'send']),
   scheduledAt: z.string().optional(),
+  /** Upload numbers: "I confirm these people agreed to receive marketing SMS from <brand>". */
+  consent: z.boolean().optional(),
 });
+
+/** Check an uploaded list for a new campaign and record the staff attestation (PDPA 2022). */
+async function attachList(ctx: StaffContext, p: z.infer<typeof campaignZ>): Promise<Audience> {
+  if (p.channel !== 'sms') throw new Error('Uploaded numbers can only receive SMS');
+  if (!p.audience.list?.id) throw new Error('Paste or upload numbers first');
+  if (p.consent !== true) throw new z.ZodError([{ code: 'custom', path: ['consent'], message: 'Confirm these people agreed to receive marketing SMS' }]);
+  const l = await prisma.recipientList.findUnique({ where: { id: p.audience.list.id } });
+  if (!l || l.purgedAt || l.brandKey !== p.brand) throw new Error('This list has expired or is for another brand. Upload the numbers again.');
+  if (l.campaignId) throw new Error('This list is already used by another campaign. Upload the numbers again.');
+  if (!l.count) throw new Error('The list has no numbers that can receive SMS');
+  return { type: 'upload', filters: {}, list: { id: l.id, count: l.count, source: l.source === 'csv' ? 'csv' : 'paste', ...(l.fileName ? { fileName: l.fileName } : {}) } };
+}
 
 export async function saveCampaignAction(input: unknown): Promise<ActionResult<Msg & { id?: string }>> {
   return run('marketing.write', async (ctx) => {
@@ -117,6 +138,8 @@ export async function saveCampaignAction(input: unknown): Promise<ActionResult<M
       code = dc.code;
     } else if (code && !(await usableCode(p.brand, code))) throw new Error(`Promo code ${code} is paused, expired or for another brand`);
     if (usesCode(p.message) && !code) throw new Error('The message uses {code}: choose or create a promo code');
+    const upload = p.audience.type === 'upload';
+    const audience = upload ? await attachList(ctx, p) : (p.audience as Audience);
     let scheduledAt: Date | null = null;
     if (p.mode === 'schedule') {
       if (!p.scheduledAt || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(p.scheduledAt)) throw new Error('Choose the date and time to send');
@@ -126,21 +149,37 @@ export async function saveCampaignAction(input: unknown): Promise<ActionResult<M
       if (ms > 120 * 86_400_000) throw new Error('Schedule at most 120 days ahead');
     }
     if (p.mode === 'send') await limit('campaign-send', 10, 3600, ctx.id);
+    // Uploaded lists respect the sending window: "send now" outside it waits for the next window (cron).
+    const deferred = upload && p.mode === 'send' && !inSendWindow(new Date(), sendWindow);
+    if (deferred) scheduledAt = nextWindowStart(new Date(), sendWindow);
     const c = await prisma.campaign.create({
       data: {
         brandKey: p.brand,
         name: p.name,
         channel: p.channel,
-        audience: p.audience as unknown as Prisma.InputJsonValue,
+        audience: audience as unknown as Prisma.InputJsonValue,
         message: p.message,
         subject: p.channel === 'email' ? p.subject : '',
         promoCode: code,
-        status: p.mode === 'schedule' ? 'scheduled' : 'draft',
+        status: p.mode === 'schedule' || deferred ? 'scheduled' : 'draft',
         scheduledAt,
         createdBy: ctx.email,
       },
     });
-    await audit(ctx.email, `campaign.${p.mode === 'schedule' ? 'schedule' : 'create'}`, 'Campaign', c.id, { brand: p.brand, channel: p.channel, audience: p.audience as unknown as Prisma.InputJsonValue, promoCode: code, scheduledAt: scheduledAt?.toISOString() ?? null });
+    if (upload) {
+      const now = new Date();
+      const n = await prisma.recipientList.updateMany({ where: { id: audience.list!.id, campaignId: null }, data: { campaignId: c.id, consentBy: ctx.email, consentAt: now } });
+      if (!n.count) {
+        await prisma.campaign.delete({ where: { id: c.id } });
+        throw new Error('This list is already used by another campaign. Upload the numbers again.');
+      }
+      await audit(ctx.email, 'sms_list.attest', 'RecipientList', audience.list!.id, { brand: p.brand, campaignId: c.id, count: audience.list!.count ?? 0, source: audience.list!.source ?? 'paste', consentAt: now.toISOString() });
+    }
+    await audit(ctx.email, `campaign.${p.mode === 'schedule' || deferred ? 'schedule' : 'create'}`, 'Campaign', c.id, { brand: p.brand, channel: p.channel, audience: audience as unknown as Prisma.InputJsonValue, promoCode: code, scheduledAt: scheduledAt?.toISOString() ?? null });
+    if (deferred) {
+      revalidateMarketing();
+      return { message: `Outside sending hours (${describeWindow(sendWindow)}): scheduled for ${scheduledAt!.toLocaleString('en-GB', { timeZone: 'Africa/Dar_es_Salaam', dateStyle: 'medium', timeStyle: 'short' })}`, id: c.id };
+    }
     if (p.mode === 'send') {
       const r = await sendCampaign(c.id);
       await audit(ctx.email, 'campaign.send', 'Campaign', c.id, { ...r.stats, done: r.done });
@@ -168,6 +207,18 @@ export async function sendCampaignAction(id: string): Promise<ActionResult<Msg>>
     await audit(ctx.email, 'campaign.send', 'Campaign', c.id, { ...r.stats, done: r.done });
     revalidateMarketing();
     return { message: r.done ? `Sent to ${r.stats.sent} of ${r.stats.targeted} recipients` : `Sending: ${r.stats.sent} so far` };
+  });
+}
+
+/** Keep a large campaign going in batches while staff watch the campaign page (status "sending" only). */
+export async function continueCampaignAction(id: string): Promise<ActionResult<Msg & { done: boolean; sent: number; failed: number; targeted: number }>> {
+  return run('marketing.write', async (ctx) => {
+    const c = await loadCampaign(ctx, id);
+    if (c.status !== 'sending') return { done: true, sent: 0, failed: 0, targeted: 0 };
+    await limit('campaign-continue', 120, 3600, ctx.id);
+    const r = await sendCampaign(c.id);
+    if (r.done) await audit(ctx.email, 'campaign.send', 'Campaign', c.id, { ...r.stats, done: true, via: 'continue' });
+    return { done: r.done, sent: r.stats.sent, failed: r.stats.failed, targeted: r.stats.targeted };
   });
 }
 
@@ -225,5 +276,70 @@ export async function adjustLoyaltyAction(customerId: string, fd: FormData): Pro
     await audit(ctx.email, 'loyalty.adjust', 'Customer', c.id, { brand: f.brand, points: f.points, ledgerId: row.id });
     revalidateMarketing();
     return { message: `${f.points > 0 ? '+' : ''}${f.points} points recorded` };
+  });
+}
+
+// Upload numbers (bulk SMS) -----------------------------------------------------------------------------
+
+export interface SmsListPreview {
+  /** Set when the list was stored (valid numbers > 0 and the phone column is known). */
+  listId?: string;
+  source: 'paste' | 'csv';
+  fileName: string;
+  /** CSV only: detected columns; `ask` = more than one column could hold the phone number. */
+  columns?: { headers: string[]; candidates: number[]; phoneCol: number | null; nameCol: number | null; ask: boolean };
+  valid: number;
+  invalidCount: number;
+  invalid: InvalidRow[];
+  duplicates: number;
+  optedOut: number;
+  hasNames: boolean;
+}
+
+const colZ = z.preprocess((v) => (v === '' || v === null || v === undefined ? undefined : Number(v)), z.number().int().min(-1).max(200).optional());
+const uploadZ = z.object({ brand: brandZ, source: z.enum(['paste', 'csv']), text: z.string().max(600_000, 'Paste at most 20,000 numbers').optional(), phoneCol: colZ, nameCol: colZ });
+
+/**
+ * Parse pasted numbers or a CSV on the server, validate (+255), de-duplicate and remove the brand's
+ * opt-outs, then store them as a recipient list (never as subscribers). The file itself is not kept.
+ */
+export async function previewSmsListAction(fd: FormData): Promise<ActionResult<SmsListPreview>> {
+  return run('marketing.write', async (ctx) => {
+    const p = uploadZ.parse({ brand: fd.get('brand'), source: fd.get('source'), text: fd.get('text') ?? undefined, phoneCol: fd.get('phoneCol'), nameCol: fd.get('nameCol') });
+    assertBrand(ctx, p.brand);
+    await limit('sms-upload', 30, 3600, ctx.id);
+    let rows: { line: number; phone: string; name?: string }[];
+    let fileName = '';
+    let columns: SmsListPreview['columns'];
+    if (p.source === 'paste') {
+      rows = parsePasted(p.text ?? '');
+      if (!rows.length) throw new Error('Paste at least one number');
+    } else {
+      const file = fd.get('file');
+      if (!(file instanceof File) || !file.size) throw new Error('Choose a .csv file');
+      fileName = file.name.split(/[\\/]/).pop()!.replace(/[^\w .()-]/g, '').slice(0, 80);
+      if (!/\.csv$/i.test(file.name)) throw new Error('Only .csv files are accepted (in Excel: File › Save as › CSV)');
+      if (file.size > BULK_SMS_LIMITS.maxBytes) throw new Error('The file is larger than 2 MB');
+      const text = await file.text();
+      if (text.includes('\u0000')) throw new Error('This does not look like a CSV file (in Excel: File › Save as › CSV)');
+      const grid = parseCsv(text);
+      const det = detectColumns(grid);
+      const width = det.headers.length;
+      const phoneCol = p.phoneCol !== undefined && p.phoneCol >= 0 && p.phoneCol < width ? p.phoneCol : det.phoneCol;
+      const nameCol = p.nameCol === -1 ? null : p.nameCol !== undefined && p.nameCol < width && p.nameCol !== phoneCol ? p.nameCol : det.nameCol !== phoneCol ? det.nameCol : null;
+      columns = { headers: det.headers, candidates: det.candidates, phoneCol, nameCol, ask: det.phoneCol === null };
+      if (grid.length - (det.hasHeader ? 1 : 0) > BULK_SMS_LIMITS.maxRows) throw new Error(`The file has more than ${BULK_SMS_LIMITS.maxRows.toLocaleString('en-US')} rows. Split it into smaller files.`);
+      if (phoneCol === null) return { source: 'csv', fileName, columns, valid: 0, invalidCount: 0, invalid: [], duplicates: 0, optedOut: 0, hasNames: false };
+      rows = csvRows(grid, { hasHeader: det.hasHeader, phoneCol, nameCol });
+      if (!rows.length) throw new Error('The file has no data rows');
+    }
+    if (rows.length > BULK_SMS_LIMITS.maxRows) throw new Error(`At most ${BULK_SMS_LIMITS.maxRows.toLocaleString('en-US')} numbers at a time`);
+    const list = buildList(rows);
+    const blocked = [...(await suppressedPhones(p.brand, list.valid.map((v) => v.phone)))];
+    const valid = list.valid.length - blocked.length;
+    const stored = valid > 0 ? await createList(p.brand, { source: p.source, fileName, list, optedOut: blocked, createdBy: ctx.email }) : null;
+    // Counts only: never numbers or the file name (it can contain a person's name).
+    await audit(ctx.email, 'sms_list.upload', 'RecipientList', stored?.id ?? '', { brand: p.brand, source: p.source, rows: rows.length, valid, invalid: list.invalidCount, duplicates: list.duplicates, optedOut: blocked.length });
+    return { listId: stored?.id, source: p.source, fileName, columns, valid, invalidCount: list.invalidCount, invalid: list.invalid, duplicates: list.duplicates, optedOut: blocked.length, hasNames: list.valid.some((v) => v.name) };
   });
 }

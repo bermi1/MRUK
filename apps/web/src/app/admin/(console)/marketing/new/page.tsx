@@ -4,7 +4,10 @@ import { MarketingTabs } from '@/components/admin/MarketingTabs';
 import { Forbidden } from '@/components/admin/ui';
 import { adminFilters, pickBrand } from '@/server/admin/context';
 import { requireStaff } from '@/server/auth';
+import { describeWindow } from '@bt/core';
 import { env } from '@/server/env';
+import { smsDelivering } from '@/server/integrations';
+import { sendWindow } from '@/server/sms-lists';
 
 export const metadata = { title: 'New campaign' };
 
@@ -24,7 +27,7 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
   return (
     <div className="ad-stack">
       <MarketingTabs current="new" canWrite />
-      <CampaignBuilder brands={brands} initialBrand={brand} categories={categories} codes={codes} canCreateCode={ctx.can('promos.write')} appUrl={env.APP_URL} staffName={ctx.name} />
+      <CampaignBuilder brands={brands} initialBrand={brand} categories={categories} codes={codes} canCreateCode={ctx.can('promos.write')} appUrl={env.APP_URL} staffName={ctx.name} smsLive={smsDelivering} sendWindowLabel={describeWindow(sendWindow)} />
     </div>
   );
 }
