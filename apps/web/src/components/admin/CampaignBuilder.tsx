@@ -2,7 +2,8 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { composeMessage, renderMessage, smsSegments } from '@bt/core';
-import { audienceCountAction, saveCampaignAction, testSendAction } from '@/app/actions/marketing-admin';
+import { audienceCountAction, saveCampaignAction, testSendAction, type SmsListPreview } from '@/app/actions/marketing-admin';
+import { UploadNumbers } from './UploadNumbers';
 
 type Brand = 'mruk' | 'skywood';
 type Channel = 'sms' | 'whatsapp' | 'email';
@@ -15,16 +16,33 @@ export interface BuilderProps {
   canCreateCode: boolean;
   appUrl: string;
   staffName: string;
+  /** False while SMS go to the mock outbox or the Textify stub: messages are not delivered. */
+  smsLive: boolean;
+  /** Sending hours for uploaded lists, e.g. "08:00–20:00 EAT". */
+  sendWindowLabel: string;
+}
+
+function Step({ n, title }: { n: number; title: string }) {
+  return (
+    <h3 className="ad-row" style={{ gap: 8, fontSize: 14, fontWeight: 600, margin: '6px 0 0' }}>
+      <span aria-hidden style={{ display: 'inline-grid', placeItems: 'center', width: 24, height: 24, borderRadius: 12, background: '#12164A', color: '#fff', fontSize: 12 }}>
+        {n}
+      </span>
+      {title}
+    </h3>
+  );
 }
 
 const BRAND_NAME: Record<Brand, string> = { mruk: 'Mr UK', skywood: 'Skywood' };
 
-export function CampaignBuilder({ brands, initialBrand, categories, codes, canCreateCode, appUrl, staffName }: BuilderProps) {
+export function CampaignBuilder({ brands, initialBrand, categories, codes, canCreateCode, appUrl, staffName, smsLive, sendWindowLabel }: BuilderProps) {
   const router = useRouter();
   const [brand, setBrand] = useState<Brand>(initialBrand);
   const [name, setName] = useState('');
   const [channel, setChannel] = useState<Channel>('sms');
-  const [type, setType] = useState<'subscribers' | 'customers' | 'all'>('subscribers');
+  const [type, setType] = useState<'subscribers' | 'customers' | 'all' | 'upload'>('subscribers');
+  const [upload, setUpload] = useState<SmsListPreview | null>(null);
+  const [consent, setConsent] = useState(false);
   const [cat, setCat] = useState('');
   const [lapsed, setLapsed] = useState('');
   const [minOrders, setMinOrders] = useState('');
@@ -45,12 +63,21 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
   const [pending, start] = useTransition();
   const ta = useRef<HTMLTextAreaElement>(null);
 
-  const audience = useMemo(() => ({ type, filters: { boughtCategory: cat, lastOrderBeforeDays: lapsed, minOrders, tier } }), [type, cat, lapsed, minOrders, tier]);
+  const listId = type === 'upload' ? (upload?.listId ?? '') : '';
+  const audience = useMemo(
+    () => (type === 'upload' ? { type, filters: {}, ...(listId ? { list: { id: listId } } : {}) } : { type, filters: { boughtCategory: cat, lastOrderBeforeDays: lapsed, minOrders, tier } }),
+    [type, listId, cat, lapsed, minOrders, tier],
+  );
   const brandCodes = codes.filter((c) => !c.brandKey || c.brandKey === brand);
   const codeValue = promo === 'existing' ? code : promo === 'new' ? newCode.code.toUpperCase() : '';
 
   useEffect(() => {
     let live = true;
+    if (type === 'upload' && !listId) {
+      setCount(null);
+      setCounting(false);
+      return;
+    }
     setCounting(true);
     const t = setTimeout(async () => {
       const r = await audienceCountAction(brand, channel, audience);
@@ -62,7 +89,16 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
       live = false;
       clearTimeout(t);
     };
-  }, [brand, channel, audience]);
+  }, [brand, channel, audience]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Uploaded lists are SMS-only and belong to one brand.
+  useEffect(() => {
+    if (channel !== 'sms' && type === 'upload') setType('subscribers');
+  }, [channel, type]);
+  useEffect(() => {
+    setUpload(null);
+    setConsent(false);
+  }, [brand]);
 
   useEffect(() => {
     if (promo === 'existing' && code && !brandCodes.some((c) => c.code === code)) setCode('');
@@ -99,6 +135,7 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
       newCode: promo === 'new' ? newCode : undefined,
       mode,
       scheduledAt: mode === 'schedule' ? at : undefined,
+      ...(type === 'upload' ? { consent } : {}),
     };
   }
 
@@ -115,6 +152,8 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
 
   function askSend() {
     setMsg(null);
+    if (type === 'upload' && !listId) return setMsg({ ok: false, text: 'Paste or upload numbers first (step 1).' });
+    if (type === 'upload' && !consent) return setMsg({ ok: false, text: 'Tick the consent box in step 1 first.' });
     start(async () => {
       const r = await audienceCountAction(brand, channel, audience);
       if (!r.ok || !r.data) return setMsg({ ok: false, text: r.ok ? 'Could not count recipients' : r.error });
@@ -128,6 +167,13 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
     <div className="ad-detail wide-aside">
       <section className="ad-card ad-stack">
         <h2 className="ad-h">New campaign</h2>
+        {channel === 'sms' && !smsLive && (
+          <div role="alert" data-testid="sms-not-connected" className="ad-alert warn" style={{ display: 'block' }}>
+            <b>SMS provider not connected — messages are not being delivered</b>
+            <p style={{ fontSize: 12.5, margin: '4px 0 0' }}>Sends are recorded for testing only until the Textify gateway is connected.</p>
+          </div>
+        )}
+        <Step n={1} title="Audience" />
         <div className="ad-form three">
           <label className="ad-field full">
             Campaign name (staff only)
@@ -157,10 +203,14 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
               <option value="subscribers">Subscribers</option>
               <option value="customers">Customers</option>
               <option value="all">Subscribers and customers</option>
+              {channel === 'sms' && <option value="upload">Upload numbers</option>}
             </select>
           </label>
         </div>
 
+        {type === 'upload' ? (
+          <UploadNumbers brand={brand} brandName={BRAND_NAME[brand]} preview={upload} onPreview={setUpload} consent={consent} onConsent={setConsent} />
+        ) : (
         <fieldset className="ad-box" style={{ border: '1px solid #ECEEF4', borderRadius: 12, padding: 12 }}>
           <legend className="ad-muted" style={{ fontSize: 12, padding: '0 4px' }}>
             Narrow the audience (optional)
@@ -199,9 +249,12 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
             Filters use orders with this brand. Subscribers who never ordered only match &quot;Any&quot; and the Member tier.
           </p>
         </fieldset>
+        )}
 
         <div role="status" aria-live="polite" data-testid="audience-count" style={{ fontSize: 13.5, borderRadius: 12, padding: '10px 12px', background: '#EEF1FA', color: '#12164A' }}>
-          {counting && !count ? (
+          {type === 'upload' && !listId ? (
+            'Paste or upload numbers to see the recipients'
+          ) : counting && !count ? (
             'Counting recipients…'
           ) : count ? (
             <>
@@ -213,6 +266,9 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
           )}
         </div>
 
+        {type === 'upload' && <p className="ad-muted2" style={{ fontSize: 12 }}>Uploaded lists are sent {sendWindowLabel}; outside these hours &quot;Send now&quot; waits for the next morning.</p>}
+
+        <Step n={2} title="Message" />
         {channel === 'email' && (
           <label className="ad-field">
             Email subject
@@ -246,6 +302,7 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
           )}
         </div>
         {seg.encoding === 'unicode' && channel === 'sms' && <p className="ad-msg err">Emoji or special characters switch SMS to Unicode: 70 characters per part, more parts per person.</p>}
+        {type === 'upload' && upload && !upload.hasNames && message.includes('{name}') && <p className="ad-muted2" style={{ fontSize: 12 }}>This list has no names: {'{name}'} becomes &quot;there&quot; (&quot;Hi there&quot;).</p>}
 
         <fieldset style={{ border: '1px solid #ECEEF4', borderRadius: 12, padding: 12 }}>
           <legend className="ad-muted" style={{ fontSize: 12, padding: '0 4px' }}>
@@ -289,6 +346,7 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
           )}
         </fieldset>
 
+        <Step n={3} title="Review & send" />
         <fieldset style={{ border: '1px solid #ECEEF4', borderRadius: 12, padding: 12 }}>
           <legend className="ad-muted" style={{ fontSize: 12, padding: '0 4px' }}>
             When

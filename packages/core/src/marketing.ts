@@ -116,7 +116,8 @@ export function loyaltySummary(entries: LedgerEntry[], now = new Date()): Loyalt
 
 export const CAMPAIGN_CHANNELS = ['sms', 'whatsapp', 'email'] as const;
 export type CampaignChannel = (typeof CAMPAIGN_CHANNELS)[number];
-export const AUDIENCE_TYPES = ['subscribers', 'customers', 'all'] as const;
+/** 'upload' = numbers pasted or uploaded from a CSV by staff (SMS only); see bulk-sms.ts. */
+export const AUDIENCE_TYPES = ['subscribers', 'customers', 'all', 'upload'] as const;
 export type AudienceType = (typeof AUDIENCE_TYPES)[number];
 export const CAMPAIGN_STATUSES = ['draft', 'scheduled', 'sending', 'sent', 'cancelled'] as const;
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
@@ -135,6 +136,8 @@ export interface AudienceFilters {
 export interface Audience {
   type: AudienceType;
   filters: AudienceFilters;
+  /** Uploaded list (type 'upload' only). Numbers live in RecipientListEntry, never here. */
+  list?: { id: string; count?: number; source?: 'paste' | 'csv'; fileName?: string };
 }
 
 /** What we know about one person for filtering. */
@@ -164,6 +167,11 @@ export function matchesFilters(s: PersonStats, f: AudienceFilters, now = new Dat
 
 /** Plain-language description of an audience for lists and confirmations. */
 export function describeAudience(a: Audience): string {
+  if (a.type === 'upload') {
+    const n = a.list?.count;
+    const src = a.list?.source === 'csv' ? `CSV${a.list.fileName ? ` ${a.list.fileName}` : ''}` : 'pasted';
+    return `Uploaded numbers (${src}${typeof n === 'number' ? `, ${n.toLocaleString('en-US')}` : ''})`;
+  }
   const who = a.type === 'subscribers' ? 'Subscribers' : a.type === 'customers' ? 'Customers' : 'Subscribers and customers';
   const parts: string[] = [];
   if (a.filters.boughtCategory) parts.push(`bought ${a.filters.boughtCategory}`);
