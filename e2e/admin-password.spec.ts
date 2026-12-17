@@ -21,7 +21,7 @@ test('invited staff must replace the temporary password, and can change it again
     // Owner invites a new staff member and reads the one-time temporary password.
     await signIn(page, OWNER, PASSWORD);
     await page.goto('/admin/settings');
-    await page.getByText('+ Invite user').click();
+    await page.getByText('+ Add user with a temporary password').click();
     const invite = page.getByRole('form', { name: 'Invite user' });
     await invite.locator('input[name=name]').fill('Password Test');
     await invite.locator('input[name=email]').fill(email);

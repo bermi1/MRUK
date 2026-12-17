@@ -35,8 +35,11 @@ const LOW = [
   { id: 'mruk-uk-50', brand: 'mruk', model: 'UK 50' },
 ] as const;
 
+const FINANCE_KEY = 'e2e:admin-roles:finance';
+
 test.afterAll(async () => {
   const c = new PrismaClient({ datasources: { db: { url: DB_URL } } });
+  await c.staffTask.deleteMany({ where: { key: FINANCE_KEY } });
   for (const p of LOW) {
     await c.product.update({ where: { id: p.id }, data: { stock: 10 } });
     await c.staffTask.deleteMany({ where: { entityId: p.id, kind: { in: ['stock.reorder', 'stock.review'] } } });
@@ -62,6 +65,14 @@ for (const r of ROLES) {
         if (await c.staffTask.findFirst({ where: { key: spec.key, status: 'open' } })) continue;
         await c.staffTask.create({ data: { kind: spec.kind, category: spec.category, title: spec.title, detail: spec.detail, roleId: spec.role, brandKey: spec.brand, entity: spec.entity, entityId: spec.entityId, href: spec.href, priority: spec.priority, key: spec.key } });
       }
+    }
+    // Finance only gets tasks from Pay Later / Azania events, none of which are seeded: open one of our own so the case never relies on leftovers.
+    if (r.who === 'finance') {
+      await c.staffTask.upsert({
+        where: { key: FINANCE_KEY },
+        update: { status: 'open', doneAt: null, doneBy: null },
+        create: { kind: 'advance.review', category: 'bank', title: 'Azania payment to confirm (e2e)', detail: 'e2e fixture', roleId: 'finance', brandKey: null, entity: 'Brand', entityId: 'mruk', href: '/admin/orders', priority: 'normal', key: FINANCE_KEY },
+      });
     }
     await c.$disconnect();
     await signIn(page, r.email);

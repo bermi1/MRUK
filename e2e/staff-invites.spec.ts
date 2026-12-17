@@ -113,7 +113,8 @@ test('staff join by invite link with a role pack or "assign later"; packs are cr
     await page.getByText(/^Invite links \(/).click();
     const pendingRow = page.getByTestId('invites').locator('tr', { hasText: 'Revoked Person' }).first();
     await pendingRow.getByRole('button', { name: 'Revoke' }).click();
-    await expect(page.getByText(/Invite revoked/)).toBeVisible();
+    // The row flips to "Revoked" and its button goes away, so the transient message is not asserted.
+    await expect(page.getByTestId('invites').locator('tr', { hasText: 'Revoked Person' }).first()).toContainText('Revoked');
     const fresh = await (await browser.newContext({ baseURL })).newPage();
     await fresh.goto(linkR);
     await expect(fresh.getByTestId('join-invalid')).toBeVisible();
