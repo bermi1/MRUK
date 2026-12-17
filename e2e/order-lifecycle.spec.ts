@@ -331,7 +331,7 @@ for (const b of BRANDS) {
       // Azania Bank methods posted directly are refused while Azania is off.
       for (const [forged, message] of [
         ['azania_account', 'Payment through Azania Bank is not available'],
-        ['salary_advance', 'Use the Salary Advance application'],
+        ['salary_advance', 'Choose Pay Later to buy with Azania Bank'],
       ] as const) {
         await forgeMethod(page, 'card', forged);
         await page.getByTestId('place-order').click();

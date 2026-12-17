@@ -16,7 +16,7 @@ interface Props {
   cart: CartView;
   prefill: { name: string; phone: string; email: string };
   initialMethod: PaymentMethod;
-  channel: 'web' | 'app';
+  channel: 'web' | 'app' | 'azania';
   /** Admin switch: false leaves Pay Later (Azania) out entirely (the server rejects it too). */
   payLater: boolean;
   /** Pay Later step copy in the shopper's language (only sent while Pay Later is on). */

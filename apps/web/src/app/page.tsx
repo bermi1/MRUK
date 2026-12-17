@@ -142,7 +142,7 @@ export default async function Landing() {
             <h2>Take it home today. Pay from your salary.</h2>
             <p>Choose Pay Later at checkout and spread the cost over 1, 2 or 3 months with a short loan from Azania Bank, repaid from your salary. Enter your Azania account number and the SMS code to see your limit; anything above it is paid in cash on delivery.</p>
             <ol className="l-steps">
-              {['Pick a product', 'Azania Bank approves', 'Pay monthly'].map((t, i) => (
+              {['Pick a product', 'Account number and SMS code', 'Choose 1, 2 or 3 months'].map((t, i) => (
                 <li key={t}>
                   <span className="mono">0{i + 1}</span>
                   {t}
@@ -156,24 +156,24 @@ export default async function Landing() {
             <div className="row-top" style={{ position: 'relative' }}>
               <img src="/brand/azania-bank.png" alt="" style={{ width: 70, height: 56, objectFit: 'contain' }} />
               <span className="badge" style={{ background: '#0098DA', color: '#fff' }}>
-                Good standing
+                Pay Later
               </span>
             </div>
             <div className="mono" style={{ marginTop: 'auto', letterSpacing: '.14em', position: 'relative' }}>
-              SALARY ADVANCE •••• 4821
+              PAY LATER WITH AZANIA BANK
             </div>
             <div className="row" style={{ marginTop: 12, fontSize: 11, color: '#5E6378', position: 'relative' }}>
               <div>
-                PAID
-                <div style={{ fontSize: 14, fontWeight: 600, color: '#16825D' }}>TZS 408,334</div>
+                LIMIT
+                <div style={{ fontSize: 14, fontWeight: 600, color: '#16825D' }}>From Azania</div>
               </div>
               <div>
-                REMAINING
-                <div style={{ fontSize: 14, fontWeight: 600, color: '#12152B' }}>TZS 2,041,666</div>
+                MONTHS
+                <div style={{ fontSize: 14, fontWeight: 600, color: '#12152B' }}>1, 2 or 3</div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                NEXT
-                <div style={{ fontSize: 14, fontWeight: 600, color: '#0078B4' }}>25th</div>
+                ABOVE LIMIT
+                <div style={{ fontSize: 14, fontWeight: 600, color: '#0078B4' }}>Cash on delivery</div>
               </div>
             </div>
           </div>

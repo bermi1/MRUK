@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { maskTzPhone, miniAppOpen } from '@bt/core';
+import { miniAppOpen } from '@bt/core';
 import { MiniApp, type MiniBrand, type MiniCustomer } from '@/components/mini/MiniApp';
 import { MiniGate } from '@/components/mini/MiniGate';
 import { MiniSoon } from '@/components/mini/MiniSoon';
@@ -43,17 +43,6 @@ export default async function AzaniaPage({ searchParams }: { searchParams: Promi
   if (!customer) return <MiniGate error={typeof sp.e === 'string' ? sp.e : undefined} demo={demoSignInAllowed()} />;
 
   const brands: Partial<Record<BrandKey, MiniBrand>> = Object.fromEntries(await Promise.all(open.map(async (k) => [k, await loadBrand(k)] as const)));
-  const nidaDigits = customer.nida.replace(/\D/g, '');
-  const acct = customer.account.replace(/\D/g, '');
-  const c: MiniCustomer = {
-    fullName: customer.fullName,
-    nidaMasked: `${nidaDigits.slice(0, 4)}${'•'.repeat(Math.max(0, nidaDigits.length - 6))}${nidaDigits.slice(-2)}`,
-    phoneMasked: maskTzPhone(customer.phone),
-    employer: customer.employer,
-    jobTitle: customer.jobTitle,
-    netSalary: customer.netSalary,
-    accountLast4: acct.slice(-4),
-    limit: customer.preApprovedLimit,
-  };
+  const c: MiniCustomer = { fullName: customer.fullName };
   return <MiniApp customer={c} brands={brands} />;
 }

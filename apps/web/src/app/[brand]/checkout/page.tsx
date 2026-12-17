@@ -12,7 +12,7 @@ import { currentCustomer } from '@/server/session';
 
 export const metadata: Metadata = { title: 'Checkout', robots: { index: false } };
 
-export default async function CheckoutPage({ params, searchParams }: { params: Promise<{ brand: string }>; searchParams: Promise<{ method?: string; app?: string }> }) {
+export default async function CheckoutPage({ params, searchParams }: { params: Promise<{ brand: string }>; searchParams: Promise<{ method?: string; app?: string; az?: string }> }) {
   const { brand: key } = (await params) as { brand: BrandKey };
   const sp = await searchParams;
   const [brand, cart, customer, t, payLater] = await Promise.all([getBrand(key), getCart(key), currentCustomer(), getT(), payLaterOn(key)]);
@@ -28,7 +28,7 @@ export default async function CheckoutPage({ params, searchParams }: { params: P
         cart={cart}
         prefill={{ name: customer?.name ?? '', phone: customer ? formatTzPhone(customer.phone) : '', email: customer?.email ?? '' }}
         initialMethod={method}
-        channel={sp.app ? 'app' : 'web'}
+        channel={sp.az ? 'azania' : sp.app ? 'app' : 'web'}
         payLater={payLater}
         plLabels={payLater ? (Object.fromEntries(PAY_LATER_KEYS.map((k) => [k, t(k)])) as Record<(typeof PAY_LATER_KEYS)[number], string>) : null}
       />

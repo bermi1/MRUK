@@ -3,7 +3,7 @@ import '@/styles/mini.css';
 
 export const metadata: Metadata = {
   title: 'Azania Shop · Mr UK and Skywood',
-  description: 'Buy on Azania Bank Salary Advance inside the Azania app.',
+  description: 'Buy with Azania Bank Pay Later inside the Azania app.',
   robots: { index: false, follow: false },
 };
 

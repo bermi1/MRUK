@@ -15,7 +15,7 @@ export function PayLaterSwitch({ states, brands, canToggle }: { states: Record<P
   return (
     <section className="ad-card" id="paylater" data-testid="paylater-settings">
       <h2 className="ad-h">Pay Later by Azania Bank</h2>
-      <p className="ad-sub">Off hides Pay Later, monthly prices and the Azania partner marks on that store, and new Pay Later orders are refused. Existing applications stay in Salary Advance.</p>
+      <p className="ad-sub">Off hides Pay Later, monthly prices and the Azania partner marks on that store, and new Pay Later orders are refused. Existing loans stay under Pay Later loans and Azania settlements.</p>
       <div style={{ marginTop: 6 }}>
         {brands.map((b) => {
           const s = states[b];

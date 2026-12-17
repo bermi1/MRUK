@@ -17,7 +17,7 @@ export function MiniGate({ error, demo }: { error?: string; demo: boolean }) {
         </div>
         <div className="mn-eyebrow">MINI APP IN AZANIA</div>
         <h1>Open this from the Azania Bank app</h1>
-        <p>Shop Mr UK and Skywood and pay monthly on Salary Advance. Sign in to the Azania Bank app and tap Shop to continue. Your details come from the bank, so there are no forms to fill.</p>
+        <p>Shop Mr UK and Skywood and pay later with Azania Bank over 1, 2 or 3 months. Sign in to the Azania Bank app and tap Shop to continue. You confirm with your Azania account number and an SMS code.</p>
         <div className="logos" aria-hidden="true">
           <img src="/brand/mruk.png" alt="" />
           <img src="/brand/skywood.png" alt="" />

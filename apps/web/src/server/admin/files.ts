@@ -80,7 +80,7 @@ export interface AdapterStatus {
 /** Integration adapters as configured by environment (Settings › Integrations). */
 export function adapterStatus(): AdapterStatus[] {
   return [
-    { key: 'azania', name: 'Azania Bank API', desc: 'Salary Advance decisions, account payments, mini app SSO', mode: env.AZANIA_ADAPTER },
+    { key: 'azania', name: 'Azania Bank API', desc: 'Pay Later loans (account, SMS code, limit, 1-3 months), account payments, mini app SSO', mode: env.AZANIA_ADAPTER },
     { key: 'sms', name: 'SMS gateway', desc: 'OTP codes, order and ticket messages, bulk SMS campaigns', mode: env.SMS_ADAPTER === 'mock' ? 'mock' : 'stub' },
     { key: 'whatsapp', name: 'WhatsApp Business', desc: 'Support chat and alerts', mode: env.WHATSAPP_ADAPTER },
     { key: 'storage', name: 'Object storage', desc: 'Product photos, contracts, invoices, ticket photos', mode: env.STORAGE_ADAPTER === 'local' ? 'local' : 'live' },

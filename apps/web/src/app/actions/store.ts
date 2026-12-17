@@ -138,8 +138,8 @@ const contactZ = z.object({
 export async function placeOrderAction(brand: string, input: unknown): Promise<ActionResult<{ redirect: string }>> {
   try {
     const b = brandZ.parse(brand) as 'mruk' | 'skywood';
-    const d = contactZ.extend({ method: z.string().refine(isPaymentMethod), consent: z.boolean(), channel: z.enum(['web', 'app']).default('web'), expectedTotal: z.number().int().min(0).max(10_000_000_000).optional() }).parse(input);
-    if (d.method === 'salary_advance') throw new CheckoutError('Use the Salary Advance application for this payment method');
+    const d = contactZ.extend({ method: z.string().refine(isPaymentMethod), consent: z.boolean(), channel: z.enum(['web', 'app', 'azania']).default('web'), expectedTotal: z.number().int().min(0).max(10_000_000_000).optional() }).parse(input);
+    if (d.method === 'salary_advance') throw new CheckoutError('Choose Pay Later to buy with Azania Bank');
     // Checkout rate limit (CLAUDE.md quality gate): per phone, and per IP (3x).
     await limit('checkout', 10, 10 * 60, normalizeTzPhone(d.phone) ?? d.phone);
     const customer = await currentCustomer();
@@ -187,7 +187,7 @@ const payLaterZ = contactZ.extend({
   consents: z.tuple([z.boolean(), z.boolean()]),
   consent: z.literal(true, { errorMap: () => ({ message: 'Please accept the privacy notice to continue' }) }),
   idempotencyKey: z.string().regex(/^[A-Za-z0-9-]{16,64}$/),
-  channel: z.enum(['web', 'app']).default('web'),
+  channel: z.enum(['web', 'app', 'azania']).default('web'),
 });
 
 /** Confirm: books the Azania loan. Idempotent per confirm click (idempotencyKey) and per order. */

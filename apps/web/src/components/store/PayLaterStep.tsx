@@ -13,7 +13,7 @@ interface Props {
   brand: { key: string; name: string };
   total: number;
   contact: { name: string; phone: string; email: string; address: string; consent: boolean };
-  channel: 'web' | 'app';
+  channel: 'web' | 'app' | 'azania';
   labels: PayLaterLabels;
   onBack: () => void;
 }

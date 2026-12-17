@@ -16,7 +16,7 @@ Technical integration notes for Pay Later in the web checkout of both brands (Mr
 | Data | `AdvanceLoan`, `LoanSettlement` in `packages/db/prisma/schema.prisma` |
 | Overdue sweep | `markOverdueSettlements` in the task sweep (`/api/cron/tasks` and lazy dashboard sweep) |
 
-The mini app (`/azania`) still uses the earlier SSO + PIN Salary Advance flow (`packages/integrations/src/azania.ts`); it should move to this API once Azania confirms how SSO relates to the OTP step.
+The mini app (`/azania`) signs the customer in with SSO, lets them pick a product and delivery region, then hands over to the same Pay Later checkout as the website (account number, SMS code, limit, 1/2/3 months, cash for the rest; order channel `azania`). We still ask for the account number and SMS code there until Azania confirms whether SSO replaces the OTP step (question 8). The earlier SSO + PIN + salary-affordability purchase (`placeAdvanceOrder`, `packages/integrations/src/azania.ts`) is no longer reachable from any screen; it is kept only for old records.
 
 ## Configuration
 

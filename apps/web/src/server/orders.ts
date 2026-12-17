@@ -142,7 +142,7 @@ export interface PlaceOrderInput extends ContactInput {
   consent: boolean;
   /** The total the customer saw on the button; the order is refused if the cart now prices differently. */
   expectedTotal?: number;
-  channel: 'web' | 'app';
+  channel: 'web' | 'app' | 'azania';
   customerId?: string | null;
 }
 

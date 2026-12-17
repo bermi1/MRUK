@@ -194,7 +194,7 @@ export interface PayLaterOrderInput {
   signature: string;
   consents: [boolean, boolean];
   idempotencyKey: string;
-  channel: 'web' | 'app';
+  channel: 'web' | 'app' | 'azania';
   customerId?: string | null;
 }
 
