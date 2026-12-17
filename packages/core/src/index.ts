@@ -16,3 +16,4 @@ export * from './product-facts';
 export * from './roles';
 export * from './ambassadors';
 export * from './azania-advance';
+export * from './bulk-sms';
