@@ -3,12 +3,23 @@ export interface OutboundMessage {
   channel: 'sms' | 'whatsapp' | 'email';
   subject?: string;
   to: string;
+  /** SMS sender ID (e.g. "MRUK", "Skywood"). */
+  from?: string;
   text: string;
   at: Date;
 }
 
+export interface SmsOptions {
+  /** Alphanumeric sender ID registered with the gateway (3–11 characters). */
+  sender?: string;
+}
+
 export interface Sms {
-  send(to: string, text: string): Promise<{ id: string }>;
+  /** Name shown in the admin ("mock", "textify"). */
+  readonly name?: string;
+  /** True only when messages really reach phones. */
+  readonly live?: boolean;
+  send(to: string, text: string, opts?: SmsOptions): Promise<{ id: string }>;
 }
 
 export interface WhatsApp {
@@ -30,9 +41,27 @@ function push(m: OutboundMessage) {
 }
 
 export class MockSms implements Sms {
-  async send(to: string, text: string) {
-    push({ channel: 'sms', to, text, at: new Date() });
+  readonly name = 'mock';
+  readonly live = false;
+  async send(to: string, text: string, opts?: SmsOptions) {
+    push({ channel: 'sms', to, from: opts?.sender, text, at: new Date() });
     return { id: `sms_${Date.now().toString(36)}` };
+  }
+}
+
+/**
+ * TODO(textify): Textify SMS gateway (the client's provider). STUB: we do not have the API
+ * documentation yet (endpoint, auth header, payload, sender-ID registration, delivery receipts,
+ * inbound STOP). Chosen with SMS_ADAPTER=textify; every send fails clearly until implemented.
+ * What we need from Textify: docs/integrations/SMS.md. Never put the API key in code.
+ */
+export class TextifySms implements Sms {
+  readonly name = 'textify';
+  readonly live = false;
+  constructor(private readonly cfg: { url: string; key: string; sender: string }) {}
+  async send(_to: string, _text: string, _opts?: SmsOptions): Promise<{ id: string }> {
+    void this.cfg;
+    throw new Error('Textify API details not configured');
   }
 }
 

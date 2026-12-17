@@ -19,7 +19,14 @@ const schema = z.object({
   AZANIA_ADVANCE_BASE_URL: z.string().default(''),
   AZANIA_SP_ID: z.string().default(''),
   AZANIA_SP_PASSWORD: z.string().default(''),
-  SMS_ADAPTER: z.enum(['mock', 'live']).default('mock'),
+  /** mock | textify ("live" is an old alias of textify). */
+  SMS_ADAPTER: z.enum(['mock', 'live', 'textify']).default('mock'),
+  SMS_API_URL: z.string().default(''),
+  SMS_API_KEY: z.string().default(''),
+  /** Sender ID for this project's brand (Mr UK project: MRUK, Skywood project: Skywood). */
+  SMS_SENDER_ID: z.string().default(''),
+  /** Bulk SMS to uploaded lists: sending hours in EAT, e.g. "08-20" (default) or "off". */
+  MARKETING_SEND_WINDOW: z.string().default('08-20'),
   WHATSAPP_ADAPTER: z.enum(['mock', 'live']).default('mock'),
   EMAIL_ADAPTER: z.enum(['mock', 'live']).default('mock'),
   /** Bearer secret for /api/cron/* (Vercel Cron sends it automatically when set). Empty = cron routes disabled. */

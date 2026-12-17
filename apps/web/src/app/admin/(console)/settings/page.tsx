@@ -260,7 +260,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <div key={a.key} style={{ borderRadius: 14, border: '1px solid #ECEDF2', padding: 14 }}>
                   <div className="ad-between">
                     <b style={{ fontSize: 14 }}>{a.name}</b>
-                    <Pill cls={a.mode === 'live' ? 'pill-green' : a.mode === 'out of scope' ? 'pill-grey' : 'pill-amber'}>{a.mode === 'out of scope' ? 'Out of scope this phase' : a.mode === 'live' ? 'Live' : a.mode === 'local' ? 'Local disk' : 'Mock'}</Pill>
+                    <Pill cls={a.mode === 'live' ? 'pill-green' : a.mode === 'out of scope' ? 'pill-grey' : 'pill-amber'}>{a.mode === 'out of scope' ? 'Out of scope this phase' : a.mode === 'live' ? 'Live' : a.mode === 'local' ? 'Local disk' : a.mode === 'stub' ? 'Not connected (Textify API details pending)' : 'Mock'}</Pill>
                   </div>
                   <div className="ad-muted2" style={{ fontSize: 12.5, marginTop: 4 }}>
                     {a.desc}
