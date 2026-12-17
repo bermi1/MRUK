@@ -98,6 +98,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               <Meter lg pct={(b.revenue / maxBrand) * 100} color={b.key === 'mruk' ? '#1D2366' : '#111216'} />
             </div>
           ))}
+          {!r.byBrand.length && <div className="ad-empty">No sales in this period</div>}
           <h2 className="ad-h" style={{ marginTop: 22 }}>
             Sales by category
           </h2>
@@ -133,6 +134,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     </td>
                   </tr>
                 ))}
+                {!r.top.length && (
+                  <tr>
+                    <td colSpan={4} className="ad-empty">
+                      No products sold in this period
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </section>
@@ -145,6 +153,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 <b>{(g.revenue / 1e6).toFixed(1)}M</b>
               </div>
             ))}
+            {!r.byRegion.length && <div className="ad-empty">No sales in this period</div>}
           </section>
         </div>
       </div>
