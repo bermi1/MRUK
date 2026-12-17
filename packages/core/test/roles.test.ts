@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROLE_DEFS, roleDef, splitRoles } from '../src/index';
+import { customRoleId, PENDING_ROLE, ROLE_DEFS, roleDef, splitRoles } from '../src/index';
 
 describe('staff roles', () => {
   it('has the nine roles in priority order with unique ids', () => {
@@ -19,6 +19,19 @@ describe('staff roles', () => {
     expect(splitRoles(['finance', 'owner'])).toEqual({ main: 'owner', extra: [] });
     expect(splitRoles(['nope'])).toBeNull();
     expect(splitRoles([])).toBeNull();
+  });
+  it('accepts custom role packs after the built-in ones, never the pending holder', () => {
+    const custom = ['custom-delivery', 'custom-audit', 'pending'];
+    expect(splitRoles(['custom-delivery', 'support'], custom)).toEqual({ main: 'support', extra: ['custom-delivery'] });
+    expect(splitRoles(['custom-delivery', 'custom-audit'], custom)).toEqual({ main: 'custom-audit', extra: ['custom-delivery'] });
+    expect(splitRoles(['custom-delivery'])).toBeNull();
+    expect(splitRoles(['pending'], custom)).toBeNull();
+    expect(splitRoles(['owner', 'custom-audit'], custom)).toEqual({ main: 'owner', extra: [] });
+  });
+  it('makes safe custom role ids; the pending role has no permissions', () => {
+    expect(customRoleId('Delivery desk (Arusha)')).toBe('custom-delivery-desk-arusha');
+    expect(customRoleId('!!!')).toBe('custom-role');
+    expect(PENDING_ROLE.permissions).toEqual([]);
   });
 });
 

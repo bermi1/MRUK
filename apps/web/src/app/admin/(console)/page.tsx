@@ -18,6 +18,15 @@ const brandText = (b: string[]) => (b.includes('*') ? 'Mr UK and Skywood' : b.ma
 
 export default async function Dashboard() {
   const ctx = await requireStaff();
+  if (!ctx.permissions.length)
+    return (
+      <div className="ad-card" style={{ maxWidth: 560 }} data-testid="awaiting-role">
+        <h2 className="ad-h">Welcome, {ctx.name.split(' ')[0]}</h2>
+        <p className="ad-muted2" style={{ fontSize: 14, lineHeight: 1.6 }}>
+          Your account is ready. An Admin still has to give you a role; your menus appear here as soon as they do.
+        </p>
+      </div>
+    );
   if (!ctx.can('dashboard')) return <Forbidden what="the dashboard" />;
   await maybeSweep();
   const f = await adminFilters(ctx);

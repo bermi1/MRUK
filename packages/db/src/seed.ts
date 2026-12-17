@@ -16,6 +16,7 @@ import {
   settlementBatchDate,
   settlementDueBy,
   REGIONS,
+  PENDING_ROLE,
   ROLE_DEFS,
   type OrderStatus,
   type PaymentMethod,
@@ -153,12 +154,16 @@ async function syncRolePermissions() {
       console.log(`Role ${def.id} (${def.name}) created.`);
       continue;
     }
+    // A pack staff edited in Admin › Settings keeps its name and permissions.
+    if (r.editedAt) continue;
     const permissions = done || r.permissions.includes('*') ? [...r.permissions, ...def.permissions.filter((p) => !r.permissions.includes(p))] : [...def.permissions];
     if (r.name !== def.name || permissions.join() !== r.permissions.join()) {
       await prisma.role.update({ where: { id: def.id }, data: { name: def.name, permissions: def.permissions.includes('*') ? ['*'] : permissions } });
       console.log(`Role ${def.id}: now ${def.name}.`);
     }
   }
+  // Holding role for invited staff whose role is assigned later (no permissions).
+  await prisma.role.upsert({ where: { id: PENDING_ROLE.id }, create: { id: PENDING_ROLE.id, name: PENDING_ROLE.name, description: PENDING_ROLE.description, permissions: [] }, update: {} });
   if (!done) {
     await prisma.setting.create({ data: { key: 'roles.v3', value: { at: new Date().toISOString() } } });
     await prisma.auditLog.create({ data: { actor: 'system:deploy', action: 'roles.restructure', entity: 'Role', entityId: 'all', diff: { roles: ROLE_DEFS.map((r) => r.name) } } });

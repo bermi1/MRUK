@@ -64,9 +64,24 @@ export function roleDef(id: string): RoleDef | undefined {
   return ROLE_DEFS.find((r) => r.id === id);
 }
 
-/** Main role + others, in registry order, from the roles ticked for a person. Admin covers everything, so it stands alone. */
-export function splitRoles(ticked: readonly string[]): { main: string; extra: string[] } | null {
-  const ids = ROLE_IDS.filter((id) => ticked.includes(id));
+/**
+ * Holding role for staff who joined by invite with "assign later": no permissions until an Admin assigns a pack.
+ * Not offered as a pack to tick; created on demand (deploy sync and the join action).
+ */
+export const PENDING_ROLE = { id: 'pending', name: 'Awaiting role', description: 'Joined by invite; an Admin still has to assign a role.', permissions: [] as string[] } as const;
+
+/** Ids for role packs created in the admin: "custom-<slug>". */
+export function customRoleId(name: string): string {
+  const slug = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  return `custom-${slug || 'role'}`;
+}
+
+/**
+ * Main role + others from the roles ticked for a person: built-in packs in registry order, then any custom packs
+ * listed in `custom` (alphabetical). Admin covers everything, so it stands alone.
+ */
+export function splitRoles(ticked: readonly string[], custom: readonly string[] = []): { main: string; extra: string[] } | null {
+  const ids = [...ROLE_IDS.filter((id) => ticked.includes(id)), ...[...new Set(ticked)].filter((id) => custom.includes(id) && !ROLE_IDS.includes(id) && id !== PENDING_ROLE.id).sort()];
   if (!ids.length) return null;
   if (ids[0] === 'owner') return { main: 'owner', extra: [] };
   return { main: ids[0]!, extra: ids.slice(1) };

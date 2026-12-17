@@ -52,7 +52,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(url, 307);
   }
 
-  if (url.pathname.startsWith('/admin') && !url.pathname.startsWith('/admin/login') && !req.cookies.get('bt_staff')) {
+  if (url.pathname.startsWith('/admin') && !url.pathname.startsWith('/admin/login') && !url.pathname.startsWith('/admin/join/') && !req.cookies.get('bt_staff')) {
     url.pathname = '/admin/login';
     return NextResponse.redirect(url);
   }

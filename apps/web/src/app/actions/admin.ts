@@ -7,11 +7,11 @@
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { aboutView, refreshCatalog } from '@/server/catalog';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import QRCode from 'qrcode';
 import { z } from 'zod';
-import { hashPassword, prisma, type Prisma } from '@bt/db';
+import { hashPassword, prisma, sha256, type Prisma } from '@bt/db';
 import { ORDER_STATUSES, transitionPermission, type OrderStatus } from '@bt/core';
 import type { ActionResult } from '@/lib/types';
 import { AuthError, beginTotpEnrolment, changeOwnStaffPassword, requireStaff, staff2faRequired, staffLogout, staffPasswordLogin, verifyStaffTotp, type StaffContext } from '@/server/auth';
@@ -20,8 +20,10 @@ import { integrations } from '@/server/integrations';
 import { CheckoutError, createShopSale, invoiceLink, requestBankDecision, transitionOrder, editOrderItems } from '@/server/orders';
 import { env } from '@/server/env';
 import { limit } from '@/server/ratelimit';
-import { AMBASSADOR_DEFAULTS, ambassadorTotals, effectivePermissions, permissionOverrides, rolePermissions, normaliseCode, normalizeTzPhone, REGIONS, SHOP_PAYMENT_METHODS, splitRoles, STAFF_ADMIN_PERMISSION, suggestAmbassadorCode } from '@bt/core';
+import { AMBASSADOR_DEFAULTS, ambassadorTotals, effectivePermissions, permissionOverrides, rolePermissions, normaliseCode, normalizeTzPhone, REGIONS, SHOP_PAYMENT_METHODS, splitRoles, STAFF_ADMIN_PERMISSION, suggestAmbassadorCode, ALL_PERMISSIONS, customRoleId, PENDING_ROLE } from '@bt/core';
 import { RateLimitError } from '@/server/ratelimit';
+import { checkStaffPassword } from '@/lib/password';
+import { findUsableInvite, INVITE_TOKEN, inviteHash } from '@/server/invites';
 import { setPayLater } from '@/server/paylater';
 import { SEASON_BRANDS, setSeason } from '@/server/season';
 import { recordPayLaterReturn, resolveUnknownLoan, setSettlementStatus } from '@/server/azania-advance';
@@ -905,11 +907,11 @@ function brandsFrom(fd: FormData): string[] {
 }
 
 /** The roles ticked on a staff form ("roles" checkboxes): main role + the others, registry order. Only roles that exist. */
-async function rolesFrom(fd: FormData): Promise<{ main: string; extra: string[] }> {
-  const known = new Set((await prisma.role.findMany({ select: { id: true } })).map((r) => r.id));
-  const ticked = fd.getAll('roles').filter((x): x is string => typeof x === 'string' && known.has(x));
-  const picked = splitRoles(ticked);
-  if (!picked) throw new Error('Tick at least one role');
+async function rolesFrom(fd: FormData, opts: { optional?: boolean } = {}): Promise<{ main: string; extra: string[] } | null> {
+  const known = (await prisma.role.findMany({ select: { id: true } })).map((r) => r.id).filter((id) => id !== PENDING_ROLE.id);
+  const ticked = fd.getAll('roles').filter((x): x is string => typeof x === 'string' && known.includes(x));
+  const picked = splitRoles(ticked, known);
+  if (!picked && !opts.optional) throw new Error('Tick at least one role');
   return picked;
 }
 
@@ -929,7 +931,7 @@ async function assertCanTouchStaff(ctx: StaffContext, target?: { roleId: string;
 export async function createStaffAction(fd: FormData): Promise<ActionResult<Msg>> {
   return run('settings', async (ctx) => {
     const f = z.object({ name: textZ(80, 2), email: z.string().trim().toLowerCase().email('Enter a valid email').max(160) }).parse(fields(fd));
-    const picked = await rolesFrom(fd);
+    const picked = (await rolesFrom(fd))!;
     const brands = brandsFrom(fd);
     if (!brands.length) throw new Error('Choose at least one brand');
     await assertCanTouchStaff(ctx, null, [picked.main, ...picked.extra]);
@@ -946,7 +948,8 @@ export async function updateStaffAction(id: string, fd: FormData): Promise<Actio
     const u = await prisma.staffUser.findUnique({ where: { id: idZ.parse(id) } });
     if (!u) throw new Error('User not found');
     const f = fields(fd);
-    const picked = await rolesFrom(fd);
+    // Someone who joined with "assign later" can be saved (e.g. deactivated) before a role is chosen.
+    const picked = (await rolesFrom(fd, { optional: u.roleId === PENDING_ROLE.id })) ?? { main: PENDING_ROLE.id, extra: [] };
     await assertCanTouchStaff(ctx, u, [picked.main, ...picked.extra]);
     const roleId = picked.main;
     const extraRoles = picked.extra;
@@ -957,7 +960,7 @@ export async function updateStaffAction(id: string, fd: FormData): Promise<Actio
     if (u.id === ctx.id && (!active || rolesChanged)) throw new Error('You cannot change your own role or deactivate yourself');
     if (u.roleId === 'owner' && u.active) await assertOwnerRemains(u.id, roleId, active);
     await prisma.staffUser.update({ where: { id: u.id }, data: { roleId, extraRoles, brands, active } });
-    if (!active || roleId !== u.roleId) await prisma.session.deleteMany({ where: { staffId: u.id } });
+    if (!active || (roleId !== u.roleId && u.roleId !== PENDING_ROLE.id)) await prisma.session.deleteMany({ where: { staffId: u.id } });
     await audit(ctx.email, 'staff.update', 'StaffUser', u.id, { roles: { from: [u.roleId, ...u.extraRoles], to: [roleId, ...extraRoles] }, brands, active });
     revalidateAdmin();
     return { message: 'Saved' };
@@ -1024,6 +1027,139 @@ export async function setTempPasswordAction(id: string): Promise<ActionResult<Ms
     revalidateAdmin();
     return { message: `Temporary password (shown once): ${temp} — they must choose a new one at next sign-in.` };
   });
+}
+
+// Role packs ---------------------------------------------------------------------------------
+
+/**
+ * Create or edit a role pack (name, description, permissions). Menus and dashboards follow the pack's permissions on
+ * the holders' next request. Guard rails: full-access packs (Admin, Management) cannot be edited; someone without full
+ * access can only include permissions they hold themselves, never staff management, and cannot edit a pack they hold.
+ */
+async function packFields(ctx: StaffContext, fd: FormData, existing: string[] = []) {
+  const f = z.object({ name: textZ(40, 2), description: textZ(200) }).parse(fields(fd));
+  const perms = [...new Set(z.array(z.string().max(40)).max(100).parse(fd.getAll('perm')))].filter((p) => ALL_PERMISSIONS.includes(p));
+  if (!perms.length) throw new Error('Tick at least one permission');
+  if (!ctx.permissions.includes('*')) {
+    const added = perms.filter((p) => !existing.includes(p));
+    if (added.includes(STAFF_ADMIN_PERMISSION)) throw new AuthError('Only an Admin can give staff-management access');
+    const missing = added.filter((p) => !ctx.can(p));
+    if (missing.length) throw new AuthError('You can only give permissions you have yourself');
+  }
+  return { ...f, permissions: ALL_PERMISSIONS.filter((p) => perms.includes(p)) };
+}
+
+export async function createRolePackAction(fd: FormData): Promise<ActionResult<Msg>> {
+  return run('settings', async (ctx) => {
+    const f = await packFields(ctx, fd);
+    const id = customRoleId(f.name);
+    if (await prisma.role.findFirst({ where: { OR: [{ id }, { name: { equals: f.name, mode: 'insensitive' } }] } })) throw new Error('A role with that name already exists');
+    await prisma.role.create({ data: { id, name: f.name, description: f.description, permissions: f.permissions, editedAt: new Date() } });
+    await audit(ctx.email, 'role.create', 'Role', id, { name: f.name, permissions: f.permissions });
+    revalidateAdmin();
+    return { message: `Role "${f.name}" created. Tick it for a person under Admin users › Manage.` };
+  });
+}
+
+export async function updateRolePackAction(id: string, fd: FormData): Promise<ActionResult<Msg>> {
+  return run('settings', async (ctx) => {
+    const r = await prisma.role.findUnique({ where: { id: idZ.parse(id) } });
+    if (!r || r.id === PENDING_ROLE.id) throw new Error('Role not found');
+    if (r.permissions.includes('*')) throw new AuthError('Full-access roles cannot be edited');
+    if (!ctx.permissions.includes('*') && (ctx.role === r.id || ctx.extraRoles.includes(r.id))) throw new AuthError('You cannot edit a role you hold');
+    const f = await packFields(ctx, fd, r.permissions);
+    if (await prisma.role.findFirst({ where: { id: { not: r.id }, name: { equals: f.name, mode: 'insensitive' } } })) throw new Error('A role with that name already exists');
+    const added = f.permissions.filter((p) => !r.permissions.includes(p));
+    const removed = r.permissions.filter((p) => !f.permissions.includes(p));
+    if (!added.length && !removed.length && f.name === r.name && f.description === r.description) return { message: 'No changes' };
+    await prisma.role.update({ where: { id: r.id }, data: { name: f.name, description: f.description, permissions: f.permissions, editedAt: new Date() } });
+    await audit(ctx.email, 'role.update', 'Role', r.id, { name: { from: r.name, to: f.name }, added, removed });
+    revalidateAdmin();
+    return { message: 'Role saved. Everyone holding it sees the change on their next page.' };
+  });
+}
+
+// Invite links -------------------------------------------------------------------------------
+
+const INVITE_DAYS = [1, 3, 7, 14] as const;
+
+/** Absolute link on the host the admin is using (each brand site serves /admin). */
+async function inviteLink(token: string): Promise<string> {
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host');
+  const proto = h.get('x-forwarded-proto') ?? (host?.startsWith('localhost') ? 'http' : 'https');
+  const base = host ? `${proto}://${host}` : (process.env.APP_URL ?? '');
+  return `${base}/admin/join/${token}`;
+}
+
+/** Admin › Settings: a single-use join link for a new staff member, with their brands and role packs (or "assign later"). */
+export async function createInviteAction(fd: FormData): Promise<ActionResult<Msg & { link?: string }>> {
+  return run('settings', async (ctx) => {
+    await limit('staff-invite', 20, 60 * 60, ctx.id);
+    const f = z
+      .object({ name: textZ(80, 2), email: z.union([z.literal(''), z.string().trim().toLowerCase().email('Enter a valid email').max(160)]), days: z.coerce.number().int().refine((d) => (INVITE_DAYS as readonly number[]).includes(d), 'Choose an expiry') })
+      .parse({ name: fd.get('name') ?? '', email: String(fd.get('email') ?? '').trim(), days: fd.get('days') ?? 7 });
+    const later = checkbox(String(fd.get('assignLater') ?? ''));
+    const picked = later ? null : await rolesFrom(fd);
+    const roles = picked ? [picked.main, ...picked.extra] : [];
+    const brands = brandsFrom(fd);
+    if (!brands.length) throw new Error('Choose at least one brand');
+    await assertCanTouchStaff(ctx, null, roles);
+    if (f.email && (await prisma.staffUser.findUnique({ where: { email: f.email } }))) throw new Error('A staff account with this email already exists');
+    const token = randomBytes(32).toString('base64url');
+    const inv = await prisma.staffInvite.create({ data: { tokenHash: inviteHash(token), name: f.name, email: f.email, brands, roles, expiresAt: new Date(Date.now() + f.days * 86_400_000), createdBy: ctx.email } });
+    await audit(ctx.email, 'staff.invite.create', 'StaffInvite', inv.id, { roles: roles.length ? roles : 'assign later', brands, days: f.days, emailLocked: !!f.email });
+    revalidateAdmin();
+    return { message: `Invite link for ${f.name} (single use, expires in ${f.days} day${f.days === 1 ? '' : 's'}). Copy it now: it is shown only once.`, link: await inviteLink(token) };
+  });
+}
+
+export async function revokeInviteAction(id: string): Promise<ActionResult<Msg>> {
+  return run('settings', async (ctx) => {
+    const r = await prisma.staffInvite.updateMany({ where: { id: idZ.parse(id), usedAt: null, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: ctx.email } });
+    if (!r.count) throw new Error('This invite is already used or revoked');
+    await audit(ctx.email, 'staff.invite.revoke', 'StaffInvite', id);
+    revalidateAdmin();
+    return { message: 'Invite revoked. The link no longer works.' };
+  });
+}
+
+/**
+ * /admin/join/<token>: the invited person chooses their name, email and password. The invite is used up atomically,
+ * the account gets the invited role packs (or the no-permission holding role), and sign-in starts straight away
+ * (authenticator set-up next when 2FA is required). Rate-limited, honeypot-protected and audited.
+ */
+export async function joinStaffAction(token: string, input: unknown): Promise<ActionResult<{ next: 'totp' | 'enrol' | 'done' }>> {
+  try {
+    const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+    if (typeof raw.website === 'string' && raw.website.trim()) return { ok: false, error: 'This invite link is not valid or has expired' };
+    const tok = z.string().regex(INVITE_TOKEN, 'This invite link is not valid').parse(token);
+    await limit('staff-join', 8, 15 * 60, sha256(tok));
+    const f = z
+      .object({ name: textZ(80, 2), email: z.string().trim().toLowerCase().email('Enter your work email').max(160), password: z.string().min(1, 'Choose a password').max(200), confirm: z.string().max(200) })
+      .parse(raw);
+    if (f.password !== f.confirm) return { ok: false, error: 'The passwords do not match', field: 'confirm' };
+    const inv = await findUsableInvite(tok);
+    if (!inv) return { ok: false, error: 'This invite link is not valid, already used or has expired. Ask an Admin for a new one.' };
+    if (inv.email && inv.email !== f.email) return { ok: false, error: 'Use the email address this invite was sent to', field: 'email' };
+    const check = checkStaffPassword(f.password, f.email);
+    if (!check.ok) return { ok: false, error: check.error ?? 'Choose a stronger password', field: 'password' };
+    if (await prisma.staffUser.findUnique({ where: { email: f.email } })) return { ok: false, error: 'A staff account with this email already exists. Sign in instead.', field: 'email' };
+    const known = (await prisma.role.findMany({ where: { id: { in: inv.roles } }, select: { id: true } })).map((r) => r.id);
+    const picked = splitRoles(inv.roles.filter((r) => known.includes(r)), known);
+    if (!picked) await prisma.role.upsert({ where: { id: PENDING_ROLE.id }, create: { id: PENDING_ROLE.id, name: PENDING_ROLE.name, description: PENDING_ROLE.description, permissions: [] }, update: {} });
+    const user = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const used = await tx.staffInvite.updateMany({ where: { id: inv.id, usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } });
+      if (!used.count) throw new AuthError('This invite link has just been used or revoked. Ask an Admin for a new one.');
+      const u = await tx.staffUser.create({ data: { name: f.name, email: f.email, roleId: picked?.main ?? PENDING_ROLE.id, extraRoles: picked?.extra ?? [], brands: inv.brands, passwordHash: hashPassword(f.password), passwordChangedAt: new Date() } });
+      await tx.staffInvite.update({ where: { id: inv.id }, data: { usedById: u.id } });
+      return u;
+    });
+    await audit(user.email, 'staff.invite.accept', 'StaffUser', user.id, { inviteId: inv.id, roles: picked ? [picked.main, ...picked.extra] : 'assign later', brands: inv.brands });
+    return { ok: true, data: { next: await staffPasswordLogin(f.email, f.password) } };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 // My account ---------------------------------------------------------------------------------

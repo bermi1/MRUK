@@ -1,6 +1,6 @@
 import { prisma, type Prisma } from '@bt/db';
-import { effectivePermissions, fmtDateTime, PERMISSION_GROUPS, permissionSummary, ROLE_DEFS, rolePermissions, STAFF_ADMIN_PERMISSION } from '@bt/core';
-import { createStaffAction, resetStaffTotpAction, saveNotificationsAction, saveSecurityAction, setTempPasswordAction, updateStaffAction, updateStaffPermissionsAction } from '@/app/actions/admin';
+import { effectivePermissions, fmtDateTime, PENDING_ROLE, PERMISSION_GROUPS, permissionSummary, ROLE_DEFS, rolePermissions, STAFF_ADMIN_PERMISSION } from '@bt/core';
+import { createRolePackAction, createStaffAction, resetStaffTotpAction, revokeInviteAction, updateRolePackAction, saveNotificationsAction, saveSecurityAction, setTempPasswordAction, updateStaffAction, updateStaffPermissionsAction } from '@/app/actions/admin';
 import { ActBtn } from '@/components/admin/ActBtn';
 import { AForm } from '@/components/admin/AForm';
 import { Forbidden, Pager, pageParam, Pill } from '@/components/admin/ui';
@@ -11,6 +11,8 @@ import { PayLaterSwitch } from '@/components/admin/PayLaterSwitch';
 import { payLaterAdminStates } from '@/server/paylater';
 import { SeasonSwitch } from '@/components/admin/SeasonSwitch';
 import { SEASON_BRANDS, seasonAdminStates } from '@/server/season';
+import { InviteForm } from '@/components/admin/InviteForm';
+import { inviteStatus } from '@/server/invites';
 
 export const metadata = { title: 'Settings and users' };
 
@@ -29,11 +31,15 @@ const AUDIT_PER = 100;
 const brandText = (b: string[]) => (b.includes('*') ? 'Both brands' : b.map((x) => (x === 'mruk' ? 'Mr UK' : 'Skywood')).join(', ') || 'None');
 
 /** One tick box per role: a person can hold any combination (main role = the first ticked, in this order). */
-function RoleBoxes({ roles, held }: { roles: { id: string; name: string }[]; held: string[] }) {
-  const ordered = ROLE_DEFS.map((d) => ({ def: d, live: roles.find((r) => r.id === d.id) })).filter((x) => x.live);
+function RoleBoxes({ roles, held, legend = 'Roles (tick every job this person does)' }: { roles: { id: string; name: string; description: string }[]; held: string[]; legend?: string }) {
+  // Built-in packs in registry order, then packs created in the admin (never the "awaiting role" holder).
+  const ordered = [
+    ...ROLE_DEFS.map((d) => ({ def: { id: d.id, description: d.description }, live: roles.find((r) => r.id === d.id) })).filter((x) => x.live),
+    ...roles.filter((r) => !ROLE_DEFS.some((d) => d.id === r.id) && r.id !== PENDING_ROLE.id).map((r) => ({ def: { id: r.id, description: r.description }, live: r })),
+  ];
   return (
     <fieldset className="ad-field" style={{ border: 0, padding: 0, margin: 0 }}>
-      <legend style={{ padding: 0, marginBottom: 6 }}>Roles (tick every job this person does)</legend>
+      <legend style={{ padding: 0, marginBottom: 6 }}>{legend}</legend>
       <div className="ad-stack s8">
         {ordered.map(({ def, live }) => (
           <label key={def.id} className="ad-check" style={{ alignItems: 'flex-start', fontSize: 13 }}>
@@ -41,7 +47,7 @@ function RoleBoxes({ roles, held }: { roles: { id: string; name: string }[]; hel
             <span>
               <b>{live!.name}</b>
               <span className="ad-muted" style={{ display: 'block', fontSize: 11.5 }}>
-                {def.description}
+                {live!.description || def.description || 'Custom role'}
               </span>
             </span>
           </label>
@@ -96,6 +102,39 @@ function PermissionsPanel({ u, roles, self }: { u: { id: string; name: string; r
   );
 }
 
+/** Create or edit a role pack: name, description and the permissions it gives (only ones the editor holds, unless full access). */
+function RolePackForm({ action, role, submit, fullAccess, mine }: { action: (fd: FormData) => Promise<import('@/lib/types').ActionResult<{ message?: string }>>; role?: RoleRow & { description: string }; submit: string; fullAccess: boolean; mine: string[] }) {
+  return (
+    <div style={{ width: 'min(520px, 80vw)' }}>
+      <AForm action={action} submit={submit} className="ad-stack s8" label={role ? `Edit role ${role.name}` : 'New role'} resetOnOk={!role}>
+        <label className="ad-field">
+          Role name
+          <input name="name" required minLength={2} maxLength={40} defaultValue={role?.name ?? ''} />
+        </label>
+        <label className="ad-field">
+          Description (what this job does)
+          <input name="description" maxLength={200} defaultValue={role?.description ?? ''} />
+        </label>
+        {PERMISSION_GROUPS.map((g) => (
+          <fieldset key={g.area} className="ad-permgroup">
+            <legend>{g.area}</legend>
+            {g.perms.map(([p, l]) => {
+              const allowed = fullAccess || (p !== STAFF_ADMIN_PERMISSION && mine.includes(p));
+              return (
+                <label key={p} className="ad-check ad-perm">
+                  <input type="checkbox" name="perm" value={p} defaultChecked={role?.permissions.includes(p) ?? p === 'dashboard'} disabled={!allowed} aria-label={l} />
+                  {!allowed && role?.permissions.includes(p) && <input type="hidden" name="perm" value={p} />}
+                  <span>{l}</span>
+                </label>
+              );
+            })}
+          </fieldset>
+        ))}
+      </AForm>
+    </div>
+  );
+}
+
 function BrandBoxes({ brands }: { brands?: string[] }) {
   const all = !brands || brands.includes('*');
   return (
@@ -131,16 +170,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const page = pageParam(sp.page);
   const seasonStates = await seasonAdminStates();
   const seasonBrands = SEASON_BRANDS.filter((b) => ctx.canBrand(b));
-  const [staff, roles, settings, logs, entities, logTotal] = await Promise.all([
+  const [staff, allRoles, settings, logs, entities, logTotal, invites] = await Promise.all([
     prisma.staffUser.findMany({ include: { role: true }, orderBy: [{ active: 'desc' }, { name: 'asc' }] }),
     prisma.role.findMany({ orderBy: { id: 'asc' } }),
     prisma.setting.findMany({ where: { key: { in: ['notifications', 'security'] } } }),
     prisma.auditLog.findMany({ where: auditWhere, orderBy: { at: 'desc' }, skip: (page - 1) * AUDIT_PER, take: AUDIT_PER }),
     prisma.auditLog.findMany({ distinct: ['entity'], select: { entity: true }, orderBy: { entity: 'asc' } }),
     prisma.auditLog.count({ where: auditWhere }),
+    prisma.staffInvite.findMany({ orderBy: { createdAt: 'desc' }, take: 30 }),
   ]);
-  // Registry order (Admin first), not alphabetical.
-  roles.sort((a, b) => ROLE_DEFS.findIndex((d) => d.id === a.id) - ROLE_DEFS.findIndex((d) => d.id === b.id));
+  // Registry order (Admin first), then packs created in the admin; the "awaiting role" holder is not a pack.
+  const rank = (id: string) => (ROLE_DEFS.some((d) => d.id === id) ? ROLE_DEFS.findIndex((d) => d.id === id) : ROLE_DEFS.length);
+  const roles = allRoles.filter((r) => r.id !== PENDING_ROLE.id).sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name));
+  const awaiting = staff.filter((u) => u.active && u.roleId === PENDING_ROLE.id).length;
+  const fullAccess = ctx.permissions.includes('*');
   const notif = (settings.find((s) => s.key === 'notifications')?.value ?? {}) as Record<string, boolean>;
   const sec = (settings.find((s) => s.key === 'security')?.value ?? {}) as { sessionTimeoutMinutes?: number; backups?: string };
   const adapters = adapterStatus();
@@ -153,6 +196,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <div className="ad-stack">
           <section className="ad-card">
             <h2 className="ad-h">Admin users</h2>
+            {awaiting > 0 && (
+              <p className="ad-sub" data-testid="awaiting-role" style={{ marginTop: 4 }}>
+                <Pill cls="pill-amber">{awaiting} awaiting a role</Pill> Joined by invite: open Manage, tick their roles and save.
+              </p>
+            )}
             <div className="ad-scroll">
               <table className="ad-table" style={{ marginTop: 10 }}>
                 <thead>
@@ -204,7 +252,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                         </details>
                       </td>
                       <td style={{ verticalAlign: 'top' }}>
-                        <Pill cls="pill-navy">{u.role.name}</Pill>
+                        <Pill cls={u.roleId === PENDING_ROLE.id ? 'pill-amber' : 'pill-navy'}>{u.role.name}</Pill>
                         {u.extraRoles.map((r) => (
                           <Pill key={r} cls="pill-blue">
                             + {roles.find((x) => x.id === r)?.name ?? r}
@@ -236,7 +284,88 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </table>
             </div>
             <details className="ad-more" style={{ marginTop: 10 }}>
-              <summary>+ Invite user</summary>
+              <summary>+ Invite by link</summary>
+              <p className="ad-muted2" style={{ fontSize: 12.5, margin: '0 0 8px' }}>
+                The person opens the link, chooses their own password{staff2faRequired() ? ' and sets up the authenticator app' : ''}. One use only.
+              </p>
+              <InviteForm>
+                <label className="ad-field">
+                  Name
+                  <input name="name" required minLength={2} maxLength={80} />
+                </label>
+                <label className="ad-field">
+                  Work email (optional, locks the account to it)
+                  <input name="email" type="email" maxLength={160} />
+                </label>
+                <label className="ad-field">
+                  Link expires after
+                  <select name="days" defaultValue="7" className="ad-input">
+                    <option value="1">1 day</option>
+                    <option value="3">3 days</option>
+                    <option value="7">7 days</option>
+                    <option value="14">14 days</option>
+                  </select>
+                </label>
+                <BrandBoxes />
+                <div className="full" style={{ gridColumn: '1 / -1' }}>
+                  <RoleBoxes roles={roles} held={[]} legend="Roles to give (or tick “assign later”)" />
+                  <label className="ad-check" style={{ marginTop: 8 }}>
+                    <input type="checkbox" name="assignLater" /> Assign later (no access until an Admin gives a role)
+                  </label>
+                </div>
+              </InviteForm>
+            </details>
+            {invites.length > 0 && (
+              <details className="ad-more" style={{ marginTop: 6 }}>
+                <summary>Invite links ({invites.filter((i) => inviteStatus(i) === 'pending').length} pending)</summary>
+                <div className="ad-scroll">
+                  <table className="ad-table" style={{ fontSize: 12.5 }} data-testid="invites">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Roles</th>
+                        <th>Status</th>
+                        <th>Expires</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invites.map((i) => {
+                        const st = inviteStatus(i);
+                        return (
+                          <tr key={i.id} data-status={st}>
+                            <td>
+                              {i.name}
+                              {i.email && (
+                                <div className="ad-muted" style={{ fontSize: 11.5 }}>
+                                  {i.email}
+                                </div>
+                              )}
+                            </td>
+                            <td className="ad-muted2">{i.roles.length ? i.roles.map((r) => allRoles.find((x) => x.id === r)?.name ?? r).join(' + ') : 'Assign later'}</td>
+                            <td>
+                              <Pill cls={st === 'pending' ? 'pill-blue' : st === 'used' ? 'pill-green' : 'pill-grey'}>{st === 'pending' ? 'Pending' : st === 'used' ? 'Used' : st === 'expired' ? 'Expired' : 'Revoked'}</Pill>
+                            </td>
+                            <td className="ad-muted2" style={{ whiteSpace: 'nowrap' }}>
+                              {fmtDateTime(i.usedAt ?? i.expiresAt)}
+                            </td>
+                            <td>
+                              {st === 'pending' && (
+                                <ActBtn action={revokeInviteAction.bind(null, i.id)} className="ad-btn line sm" confirm={`Revoke the invite for ${i.name}? The link stops working.`} showOk>
+                                  Revoke
+                                </ActBtn>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            )}
+            <details className="ad-more" style={{ marginTop: 6 }}>
+              <summary>+ Add user with a temporary password</summary>
               <AForm action={createStaffAction} submit="Create user" className="ad-form" resetOnOk label="Invite user">
                 <label className="ad-field">
                   Full name
@@ -349,6 +478,23 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               ))}
             </tbody>
           </table>
+        </div>
+        <p className="ad-muted2" style={{ fontSize: 12.5, margin: '10px 0 6px' }}>
+          Each role is a pack of menus and dashboard panels. Edit a pack to change it for everyone holding it, or add and remove single permissions for one person under Admin users › Manage.
+        </p>
+        <div className="ad-row" style={{ flexWrap: 'wrap', alignItems: 'flex-start', gap: 8 }}>
+          {roles
+            .filter((r) => !r.permissions.includes('*'))
+            .map((r) => (
+              <details key={r.id} className="ad-more">
+                <summary>Edit {r.name}</summary>
+                <RolePackForm action={updateRolePackAction.bind(null, r.id)} role={r} submit="Save role" fullAccess={fullAccess} mine={ctx.permissions} />
+              </details>
+            ))}
+          <details className="ad-more">
+            <summary>+ New role</summary>
+            <RolePackForm action={createRolePackAction} submit="Create role" fullAccess={fullAccess} mine={ctx.permissions} />
+          </details>
         </div>
       </section>
 

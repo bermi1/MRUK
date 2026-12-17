@@ -489,10 +489,35 @@ model AmbassadorPayout {
 }
 
 model Role {
-  id          String      @id // owner | manager | finance | support | catalogue
+  id          String      @id // owner | manager | finance | support | catalogue | custom-… | pending
   name        String
   permissions String[]
+  /// Shown under the role name in Admin › Settings (custom packs; built-in packs use ROLE_DEFS).
+  description String      @default("")
+  /// Set when staff edit this pack in Admin › Settings: deploys then leave its name and permissions alone.
+  editedAt    DateTime?
   staff       StaffUser[]
+}
+
+/// Single-use staff invite link (/admin/join/<token>). Only a hash of the token is stored.
+model StaffInvite {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  name      String
+  /// Optional: when set, the account must use this email.
+  email     String    @default("")
+  brands    String[]
+  /// Role packs to assign (empty = "assign later": the account starts with no permissions).
+  roles     String[]
+  expiresAt DateTime
+  createdBy String
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
+  usedById  String?
+  revokedAt DateTime?
+  revokedBy String?
+
+  @@index([createdAt])
 }
 
 model StaffUser {
