@@ -1,16 +1,11 @@
 import 'server-only';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { decrypt, encrypt, prisma, sha256, type Prisma } from '@bt/db';
+import { decrypt, prisma, sha256, type Prisma } from '@bt/db';
 import { isListable, LISTABLE_PRICED as LISTABLE } from './listable';
 import {
-  assertAdvanceTransition,
   assertOrderTransition,
-  assessAffordability,
   azaniaMethod,
-  buildSchedule,
-  CONTRACT_CONSENTS,
-  contractNumber,
   contractTerms,
   deliveryFee,
   firstDeductionDate,
@@ -18,18 +13,11 @@ import {
   fmtTZS,
   initialOrderStatus,
   staffConfirmed,
-  isAdvanceTerm,
-  monthlyInstalment,
-  normaliseNida,
   normalizeTzPhone,
   orderNumber,
   paymentAllowed,
   paymentLabel,
-  PAY_LATER_OFF_MESSAGE,
   releasesStock,
-  salePrice,
-  signatureMatches,
-  type AdvanceStatus,
   type OrderStatus,
   type PaymentMethod,
 } from '@bt/core';
@@ -218,167 +206,6 @@ export async function placeOrder(brand: BrandKey, input: PlaceOrderInput) {
   await checkStock(cart.lines.map((l) => l.productId));
   if (byPhone) await notifyCustomer(order.contactPhone, `${brandName(brand)}: we received order ${order.number} (${fmtTZS(order.total)}). Our team will call you shortly to confirm it. Track: ${order.number}`);
   return { number: order.number, next: byPhone ? ('confirmed' as const) : ('pay' as const) };
-}
-
-export interface AdvanceInput extends ContactInput {
-  months: number;
-  nida: string;
-  employer: string;
-  checkNumber: string;
-  jobTitle: string;
-  netSalary: number;
-  account: string;
-  signature: string;
-  consents: [boolean, boolean];
-  channel: 'web' | 'app' | 'azania';
-  customerId?: string | null;
-  signerIp?: string;
-  /** Mini app: bank-held identity already verified by SSO + PIN. */
-  bankVerified?: boolean;
-}
-
-/** Salary Advance purchase: application, schedule, signed contract PDF, submission to Azania Bank. */
-export async function placeAdvanceOrder(brand: BrandKey, input: AdvanceInput, cartOverride?: { lines: { productId: string; qty: number }[]; region: string }) {
-  // Admin switch (Settings › Pay Later): never trust the page the customer had open.
-  if (!(await payLaterLive(brand))) throw new CheckoutError(PAY_LATER_OFF_MESSAGE, 'method');
-  await releaseExpiredReservations();
-  let lines: { productId: string; qty: number; name: string; model: string; price: number }[];
-  let region: string;
-  let subtotal: number;
-  let delivery: number;
-  let discount = 0;
-  let discountCode: string | null = null;
-  if (cartOverride) {
-    const ps = await prisma.product.findMany({ where: { id: { in: cartOverride.lines.map((l) => l.productId) }, brandKey: brand, ...LISTABLE } });
-    const off = await flashDiscounts(brand);
-    lines = cartOverride.lines.map((l) => {
-      const p = ps.find((x) => x.id === l.productId);
-      if (!p) throw new CheckoutError('Product not found');
-      // Same unit price as the cart and the storefront: a live flash deal applies here too.
-      return { productId: p.id, qty: l.qty, name: p.name, model: p.model, price: salePrice(p.price, off(p.id)) };
-    });
-    region = cartOverride.region;
-    subtotal = lines.reduce((a, l) => a + l.price * l.qty, 0);
-    delivery = deliveryFee(region, subtotal);
-  } else {
-    const cart = await getCart(brand);
-    if (!cart.lines.length) throw new CheckoutError('Your cart is empty');
-    lines = cart.lines;
-    region = cart.region;
-    subtotal = cart.subtotal;
-    delivery = cart.delivery;
-    discount = cart.discount;
-    discountCode = cart.discountCode && !cart.discountError ? cart.discountCode : null;
-  }
-  const total = subtotal - discount + delivery;
-  const c = validateContact({ ...input, region });
-  if (!isAdvanceTerm(input.months)) throw new CheckoutError('Choose a 1, 2 or 3 month term', 'months');
-  const nida = normaliseNida(input.nida);
-  if (!nida) throw new CheckoutError('Enter your 20-digit NIDA number', 'nida');
-  if (!input.employer.trim()) throw new CheckoutError('Enter your employer', 'employer');
-  if (!input.checkNumber.trim()) throw new CheckoutError('Enter your check / employee number', 'checkNumber');
-  const account = input.account.replace(/\s+/g, '');
-  if (!/^\d{10,16}$/.test(account)) throw new CheckoutError('Enter your Azania Bank salary account number (10–16 digits)', 'account');
-  const monthly = monthlyInstalment(total, input.months);
-  const aff = assessAffordability(monthly, input.netSalary);
-  if (aff.status !== 'within') throw new CheckoutError(`The monthly instalment is ${aff.percent}% of your net salary. Azania Bank allows at most one third. Choose a longer term or a smaller basket.`, 'netSalary');
-  if (!input.consents[0] || !input.consents[1]) throw new CheckoutError('Tick both consent boxes to sign', 'consents');
-  if (!signatureMatches(input.signature, c.name)) throw new CheckoutError('Type your full name to sign', 'signature');
-
-  const signedAt = new Date();
-  const schedule = buildSchedule(total, input.months, signedAt);
-  const consents = CONTRACT_CONSENTS.map((text) => ({ text, acceptedAt: signedAt.toISOString() }));
-
-  const { order, app, cno } = await prisma.$transaction(async (tx) => {
-    await reserveStock(tx, brand, lines);
-    const seq = await nextNumber(tx, `order:${brand}`, brand === 'mruk' ? 10_500 : 20_400);
-    const cseq = await nextNumber(tx, 'contract', 88_100);
-    const number = orderNumber(brand, seq);
-    const o = await tx.order.create({
-      data: {
-        number,
-        brandKey: brand,
-        customerId: input.customerId ?? null,
-        contactName: c.name,
-        contactPhone: c.phone,
-        contactEmail: (input.email ?? '').slice(0, 160),
-        region,
-        addressLine: (input.address ?? '').slice(0, 240),
-        channel: input.channel,
-        paymentMethod: 'salary_advance',
-        status: 'bank_review',
-        subtotal,
-        discount,
-        discountCode,
-        deliveryFee: delivery,
-        total,
-        months: input.months,
-        branch: region,
-        consentAt: signedAt,
-        items: { create: lines.map((l) => ({ productId: l.productId, name: l.name, model: l.model, price: l.price, qty: l.qty })) },
-        events: { create: [{ status: 'placed', note: 'Order placed', actor: 'customer' }, { status: 'bank_review', note: 'Salary Advance submitted to Azania Bank', actor: 'system' }] },
-        payments: { create: { method: 'salary_advance', amount: total, status: 'pending' } },
-      },
-    });
-    if (discountCode) await countCodeUse(tx, discountCode);
-    const a = await tx.salaryAdvanceApplication.create({
-      data: {
-        orderId: o.id,
-        fullName: c.name,
-        phone: c.phone,
-        email: (input.email ?? '').slice(0, 160),
-        nidaEnc: encrypt(nida),
-        nidaLast4: nida.replace(/\D/g, '').slice(-4),
-        employer: input.employer.trim().slice(0, 160),
-        checkNumber: input.checkNumber.trim().slice(0, 40),
-        jobTitle: input.jobTitle.trim().slice(0, 120),
-        netSalaryEnc: encrypt(String(input.netSalary)),
-        accountEnc: encrypt(account),
-        accountLast4: account.slice(-4),
-        termMonths: input.months,
-        monthly,
-        total,
-        ratioPercent: aff.percent,
-        status: 'submitted',
-        channel: input.channel,
-        schedule: { create: schedule.map((s) => ({ n: s.n, dueDate: s.dueDate, amount: s.amount })) },
-      },
-    });
-    return { order: o, app: a, cno: contractNumber(cseq) };
-  });
-
-  // Contract PDF (stored with the order).
-  const brandRow = await prisma.brand.findUniqueOrThrow({ where: { key: brand } });
-  const pdf = await contractPdf({
-    number: cno,
-    signedAt,
-    seller: { legal: brandRow.legal, logoPng: await brandLogo(brand) },
-    azaniaLogoPng: await azaniaLogo(),
-    customer: { name: c.name, nida, jobTitle: input.jobTitle, employer: input.employer, checkNumber: input.checkNumber, account: `•••• ${account.slice(-4)}`, phone: c.phone },
-    orderNumber: order.number,
-    items: lines,
-    total,
-    months: input.months,
-    monthly,
-    firstDeduction: firstDeductionDate(signedAt),
-    schedule,
-    terms: contractTerms(input.months, fmtTZS(monthly), fmtDate(firstDeductionDate(signedAt))),
-    signature: input.signature.trim(),
-    consents,
-    signerIp: input.signerIp,
-  });
-  const pdfKey = `contracts/${cno}.pdf`;
-  await integrations.storage.put(pdfKey, pdf, 'application/pdf');
-  await prisma.contract.create({ data: { number: cno, applicationId: app.id, pdfKey, sha256: sha256(Buffer.from(pdf)), signedAt, signerName: input.signature.trim(), signerIp: input.signerIp ?? '', consents } });
-
-  const sub = await integrations.bank.submitAdvance({ orderNumber: order.number, contractNumber: cno, fullName: c.name, phone: c.phone, nida, employer: input.employer, checkNumber: input.checkNumber, netSalary: input.netSalary, account, total, months: input.months, monthly });
-  await prisma.salaryAdvanceApplication.update({ where: { id: app.id }, data: { bankReference: sub.bankReference } });
-
-  if (!cartOverride) await clearCart(brand);
-  await emitTaskEvent({ type: 'advance.submitted', brand, number: order.number, applicationId: app.id });
-  await checkStock(lines.map((l) => l.productId));
-  await notifyCustomer(c.phone, `${brandName(brand)}: order ${order.number} received. Your Pay Later plan (${input.months} x ${fmtTZS(monthly)}) is with Azania Bank for review. Contract ${cno}.`);
-  return { number: order.number, contract: cno };
 }
 
 export function brandName(b: string) {
@@ -627,39 +454,6 @@ export async function editOrderItems(number: string, lines: { productId: string;
   stockChanged();
   await checkStock([...new Set([...want.keys(), ...o.items.map((i) => i.productId)])]);
   return changes;
-}
-
-/** Record Azania Bank's decision on an application (admin action or bank callback). */
-export async function decideAdvance(applicationId: string, decision: 'approved' | 'rejected', actor: string, note = '') {
-  const a = await prisma.salaryAdvanceApplication.findUnique({ where: { id: applicationId }, include: { order: true } });
-  if (!a) throw new Error('Application not found');
-  assertAdvanceTransition(a.status as AdvanceStatus, decision);
-  await prisma.$transaction(async (tx) => {
-    await tx.salaryAdvanceApplication.update({ where: { id: a.id }, data: { status: decision, decidedAt: new Date(), decidedBy: actor, decisionNote: note.slice(0, 500) } });
-    if (a.order.status === 'bank_review') {
-      await tx.order.update({ where: { id: a.orderId }, data: { status: decision, events: { create: { status: decision, note: decision === 'approved' ? 'Salary Advance approved by Azania Bank' : `Salary Advance declined${note ? `: ${note}` : ''}`, actor } } } });
-      await tx.payment.updateMany({ where: { orderId: a.orderId, status: 'pending' }, data: { status: decision === 'approved' ? 'captured' : 'failed', reference: a.bankReference } });
-      if (decision === 'approved') await issueInvoice(tx, a.orderId, a.total, 'paid');
-      else await restock(tx, a.orderId);
-    }
-  });
-  await emitTaskEvent({ type: 'advance.decided', brand: a.order.brandKey, number: a.order.number, applicationId: a.id, decision }, actor);
-  if (decision === 'rejected') await checkOrderStock(a.orderId);
-  await notifyCustomer(
-    a.phone,
-    decision === 'approved'
-      ? `${brandName(a.order.brandKey)}: Azania Bank approved your Pay Later plan for order ${a.order.number}. ${a.termMonths} x ${fmtTZS(a.monthly)}. We are packing your order.`
-      : `${brandName(a.order.brandKey)}: Azania Bank could not approve Pay Later for order ${a.order.number}. Please contact support for other payment options.`,
-  );
-}
-
-/** Ask the bank adapter for a decision (mock: affordability rule). */
-export async function requestBankDecision(applicationId: string, actor: string) {
-  const a = await prisma.salaryAdvanceApplication.findUniqueOrThrow({ where: { id: applicationId } });
-  const d = await integrations.bank.decideAdvance(a.bankReference, { monthly: a.monthly, netSalary: Number(decrypt(a.netSalaryEnc)) });
-  if (d.status === 'pending') return d;
-  await decideAdvance(applicationId, d.status, actor, d.note);
-  return d;
 }
 
 /** Contract PDF bytes (regenerated for seeded contracts without a stored PDF). */

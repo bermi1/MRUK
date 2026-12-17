@@ -8,11 +8,6 @@ import { contractPdf, invoicePdf, LocalStorage, lastMessageTo, mintMockSsoToken,
 
 describe('mock Azania Bank', () => {
   const bank = new MockAzaniaBank('secret');
-  it('approves affordable advances and rejects others', async () => {
-    expect((await bank.decideAdvance('R', { monthly: 300_000, netSalary: 1_000_000 })).status).toBe('approved');
-    expect((await bank.decideAdvance('R', { monthly: 400_000, netSalary: 1_000_000 })).status).toBe('rejected');
-    expect((await bank.decideAdvance('R', { monthly: 10_000, netSalary: 200_000 })).status).toBe('rejected');
-  });
   it('charges accounts with a valid PIN only', async () => {
     expect((await bank.chargeAccount({ account: '0150 2214 8821', pin: '1234', amount: 1, reference: 'X' })).ok).toBe(true);
     expect((await bank.chargeAccount({ account: '0150 2214 8821', pin: '0000', amount: 1, reference: 'X' })).ok).toBe(false);

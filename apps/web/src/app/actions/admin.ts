@@ -17,7 +17,7 @@ import type { ActionResult } from '@/lib/types';
 import { AuthError, beginTotpEnrolment, changeOwnStaffPassword, requireStaff, staff2faRequired, staffLogout, staffPasswordLogin, verifyStaffTotp, type StaffContext } from '@/server/auth';
 import { audit } from '@/server/audit';
 import { integrations } from '@/server/integrations';
-import { CheckoutError, createShopSale, invoiceLink, requestBankDecision, transitionOrder, editOrderItems } from '@/server/orders';
+import { CheckoutError, createShopSale, invoiceLink, transitionOrder, editOrderItems } from '@/server/orders';
 import { env } from '@/server/env';
 import { limit } from '@/server/ratelimit';
 import { AMBASSADOR_DEFAULTS, ambassadorTotals, effectivePermissions, permissionOverrides, rolePermissions, normaliseCode, normalizeTzPhone, REGIONS, SHOP_PAYMENT_METHODS, splitRoles, STAFF_ADMIN_PERMISSION, suggestAmbassadorCode, ALL_PERMISSIONS, customRoleId, PENDING_ROLE } from '@bt/core';
@@ -223,27 +223,6 @@ export async function editOrderItemsAction(number: string, fd: FormData): Promis
     revalidateAdmin();
     revalidateStore();
     return { message: `Order ${n} updated: ${changes.join(', ')}` };
-  });
-}
-
-// Salary Advance history (earlier flow, Azania app): staff only ask the bank; no manual approve/decline.
-
-async function loadApp(ctx: StaffContext, id: string) {
-  const a = await prisma.salaryAdvanceApplication.findUnique({ where: { id: idZ.parse(id) }, include: { order: { select: { brandKey: true, number: true } }, schedule: { orderBy: { n: 'asc' } } } });
-  if (!a) throw new Error('Application not found');
-  assertBrand(ctx, a.order.brandKey);
-  return a;
-}
-
-export async function bankDecisionAction(id: string): Promise<ActionResult<Msg>> {
-  return run('advance.write', async (ctx) => {
-    const a = await loadApp(ctx, id);
-    if (a.status !== 'submitted') throw new Error('Only submitted applications can be sent for a decision');
-    const d = await requestBankDecision(a.id, integrations.bank.name);
-    await audit(ctx.email, 'advance.bank_decision', 'SalaryAdvanceApplication', a.id, { order: a.order.number, result: d.status });
-    revalidateAdmin();
-    if (d.status === 'rejected') revalidateStore(); // reserved stock returned
-    return { message: d.status === 'pending' ? 'Azania Bank is still reviewing this application' : `Azania Bank ${d.status === 'approved' ? 'approved' : 'declined'} the application. ${d.note}` };
   });
 }
 

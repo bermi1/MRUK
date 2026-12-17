@@ -4,7 +4,6 @@ import {
   answerFromCatalogue,
   assertAdvanceTransition,
   assertOrderTransition,
-  assessAffordability,
   buildSchedule,
   bundlePrice,
   canTransitionAdvance,
@@ -25,7 +24,6 @@ import {
   initialOrderStatus,
   isAdvanceStatus,
   isAdvanceTerm,
-  isAffordable,
   isOrderStatus,
   isPaymentMethod,
   isRegion,
@@ -52,7 +50,6 @@ import {
   retrievePolicies,
   retrieveProducts,
   salePrice,
-  shortestAffordableTerm,
   signatureMatches,
   SUPPORT_FALLBACK,
   supportQuickFixes,
@@ -144,31 +141,6 @@ describe('instalments', () => {
     expect(p.nextDue?.n).toBe(2);
     expect(repaymentProgress([]).percent).toBe(0);
     expect(repaymentProgress([]).nextDue).toBeNull();
-  });
-});
-
-describe('affordability', () => {
-  it('flags instalments above one third of net salary', () => {
-    expect(assessAffordability(400_000, 1_500_000).status).toBe('within');
-    expect(assessAffordability(500_000, 1_500_000).status).toBe('within');
-    expect(assessAffordability(500_001, 1_500_000).status).toBe('above');
-    expect(isAffordable(600_000, 1_500_000)).toBe(false);
-  });
-  it('handles missing salary', () => {
-    expect(assessAffordability(100, 0)).toMatchObject({ status: 'unknown', meter: 0 });
-  });
-  it('reports percent and meter', () => {
-    const a = assessAffordability(250_000, 1_000_000);
-    expect(a.percent).toBe(25);
-    expect(a.meter).toBe(75);
-    expect(a.maxInstalment).toBe(333_333);
-    expect(assessAffordability(900_000, 1_000_000).meter).toBe(100);
-  });
-  it('finds the shortest affordable term', () => {
-    expect(shortestAffordableTerm(300_000, 1_000_000)).toBe(1);
-    expect(shortestAffordableTerm(2_450_000, 1_000_000)).toBeNull();
-    expect(shortestAffordableTerm(900_000, 1_000_000)).toBe(3);
-    expect(shortestAffordableTerm(9_000_000, 300_000)).toBeNull();
   });
 });
 

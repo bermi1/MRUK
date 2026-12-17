@@ -2,8 +2,6 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { prisma } from '@bt/db';
 import { fmtDate, fmtTZS } from '@bt/core';
-import { bankDecisionAction } from '@/app/actions/admin';
-import { ActBtn } from '@/components/admin/ActBtn';
 import { AdvancePill, BrandChip, Forbidden } from '@/components/admin/ui';
 import { adminFilters, orderWhere } from '@/server/admin/context';
 import { requireStaff } from '@/server/auth';
@@ -31,7 +29,6 @@ export default async function AdvanceHistoryPage({ searchParams }: { searchParam
     take: 50,
     select: { id: true, status: true, termMonths: true, total: true, bankReference: true, decisionNote: true, createdAt: true, order: { select: { number: true, brandKey: true } }, contract: { select: { number: true } } },
   });
-  const write = ctx.can('advance.write');
 
   return (
     <section className="ad-card" data-testid="advance-history">
@@ -79,12 +76,6 @@ export default async function AdvanceHistoryPage({ searchParams }: { searchParam
                     <div className="ad-muted2" style={{ fontSize: 12 }}>
                       {[a.bankReference, a.decisionNote].filter(Boolean).join(' · ')}
                     </div>
-                  )}
-                  {/* Azania app orders still waiting: ask the bank (staff never decide). */}
-                  {write && a.status === 'submitted' && (
-                    <ActBtn action={bankDecisionAction.bind(null, a.id)} className="ad-btn line sm" showOk>
-                      Ask Azania Bank for the decision
-                    </ActBtn>
                   )}
                 </td>
                 <td className="r cb">{fmtTZS(a.total)}</td>

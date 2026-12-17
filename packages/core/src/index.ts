@@ -1,7 +1,6 @@
 export * from './money';
 export * from './phone';
 export * from './instalments';
-export * from './affordability';
 export * from './delivery';
 export * from './payments';
 export * from './pricing';
