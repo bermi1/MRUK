@@ -38,7 +38,9 @@ export DEBIAN_FRONTEND=noninteractive
 # --- packages ---------------------------------------------------------------------------
 log "Installing packages"
 apt-get update -qq
-apt-get install -y -qq ufw fail2ban unattended-upgrades curl gpg apt-transport-https ca-certificates >/dev/null
+ON_ORACLE=0; grep -qi oraclecloud /sys/class/dmi/id/chassis_asset_tag 2>/dev/null && [ -f /etc/iptables/rules.v4 ] && ON_ORACLE=1
+FW_PKG=ufw; [ "$ON_ORACLE" = 1 ] && FW_PKG=""
+apt-get install -y -qq $FW_PKG fail2ban unattended-upgrades curl gpg apt-transport-https ca-certificates >/dev/null
 
 # --- SSH hardening (refuse if it would lock us out) -------------------------------------
 KEYS="$(cat /root/.ssh/authorized_keys /home/*/.ssh/authorized_keys 2>/dev/null || true)"
@@ -60,6 +62,19 @@ systemctl reload ssh
 
 # --- firewall ---------------------------------------------------------------------------
 log "Configuring firewall"
+RULES=/etc/iptables/rules.v4
+if [ "$ON_ORACLE" = 1 ]; then
+  # Oracle Cloud images ship their own iptables rules (needed for the boot volume); Oracle advises against ufw there.
+  # Open 80/443 just before the image's final REJECT rule; SSH (22) is already allowed by the image.
+  log "Oracle Cloud detected: opening 80/443 in $RULES (ufw not used)"
+  for port in 443 80; do
+    rule="-A INPUT -p tcp -m state --state NEW -m tcp --dport $port -j ACCEPT"
+    grep -qF -- "$rule" "$RULES" || sed -i "0,/^-A INPUT -j REJECT/s//$rule\n-A INPUT -j REJECT/" "$RULES"
+  done
+  grep -qF -- "--dport 443 -j ACCEPT" "$RULES" || die "could not add the 443 rule to $RULES"
+  iptables-restore < "$RULES"
+  [ -z "$ADMIN_SSH_CIDR" ] || log "ADMIN_SSH_CIDR ignored on Oracle: limit SSH in the VCN security list instead"
+else
 ufw default deny incoming >/dev/null
 ufw default allow outgoing >/dev/null
 if [ -n "$ADMIN_SSH_CIDR" ]; then
@@ -72,6 +87,7 @@ fi
 ufw allow 80/tcp >/dev/null    # ACME HTTP challenge + redirect
 ufw allow 443/tcp >/dev/null
 ufw --force enable >/dev/null
+fi
 
 # --- fail2ban + automatic security updates ----------------------------------------------
 log "Configuring fail2ban and unattended-upgrades"

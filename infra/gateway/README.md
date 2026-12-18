@@ -8,6 +8,13 @@ Selcom accepts API calls only from a whitelisted IP. Vercel has no fixed IP, so 
 - Firewall at the provider: allow TCP **22** and **443** only (80 is opened on the VM for certificate issuance; also allow it at the provider, or use the TLS-ALPN challenge on 443).
 - Add your SSH **public key** at creation. The script refuses to run without one.
 
+### Free option: Oracle Cloud Always Free
+- Home region **South Africa Central (Johannesburg)**; image **Canonical Ubuntu 24.04**; shape **VM.Standard.E2.1.Micro** (Always Free); tick "Assign a public IPv4 address". User is `ubuntu`.
+- Make the IP permanent: Networking › IP Management › Reserved public IPs, then attach it to the instance's VNIC (or keep the ephemeral IP and never terminate the instance).
+- Open TCP 80 and 443 (source `0.0.0.0/0`) in the subnet's **Default Security List**. Limit SSH there if you want.
+- `setup.sh` detects Oracle and opens 80/443 in Oracle's own `/etc/iptables/rules.v4` instead of using ufw (Oracle advises against ufw on its images).
+- Upgrade the account to **Pay As You Go** so the mostly-idle VM is not reclaimed; Always Free resources stay free.
+
 ## 2. DNS
 Create an `A` record `gw.mruk.co.tz` -> the VM's IPv4 (low TTL). Wait until `dig +short gw.mruk.co.tz` returns it.
 
