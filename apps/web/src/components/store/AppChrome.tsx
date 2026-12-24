@@ -12,7 +12,7 @@ export function AppBar({ brand, brandName, menu, searchLabel, season }: { brand:
       {menu}
       <Link href={`/${brand}`} className="appbar-logo" aria-label={`${brandName} home`}>
         <img src={sky ? '/brand/skywood.png' : '/brand/mruk.png'} alt={brandName} width={sky ? 98 : 41} height={28} />
-        {season && <SeasonMark label={season} />}
+        {season && <SeasonMark />}
       </Link>
       <Link href={`/${brand}/search`} className="appbar-search" aria-label={searchLabel}>
         <SearchIcon size={20} color="currentColor" />

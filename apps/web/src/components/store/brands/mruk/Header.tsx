@@ -2,7 +2,7 @@
 import { MAX_ADVANCE_TERM } from '@bt/core';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { fmt } from '@/lib/format';
+import { CALL_CENTRE, CALL_CENTRE_HREF, fmt } from '@/lib/format';
 import { ArrowRightIcon, BagIcon, CompareIcon, SearchIcon, UserIcon } from '../../../icons';
 import { PImg } from '../../PImg';
 import { SafeImg } from '../../SafeImg';
@@ -57,6 +57,9 @@ export function MrukHeader({ brand, cms, cats, mega, cartCount, compareCount, us
             {cms.announcement}
           </p>
           <nav aria-label={labels.helpAndServices}>
+            <a href={CALL_CENTRE_HREF}>
+              {labels.callCentre}: <b>{CALL_CENTRE}</b>
+            </a>
             <Link href={`${b}/track`}>{labels.track}</Link>
             <Link href={`${b}/suppliers`}>{labels.suppliers}</Link>
             <Link href={`${b}/support`}>{labels.support}</Link>
@@ -77,7 +80,7 @@ export function MrukHeader({ brand, cms, cats, mega, cartCount, compareCount, us
           </button>
           <Link href={b} className="mu-logo" aria-label={`${brand.name} home`}>
             <img src={brand.logo} alt={brand.name} width={64} height={44} />
-            {season && <SeasonMark label={season} />}
+            {season && <SeasonMark />}
           </Link>
           <form
             className="mu-search"

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SupportForm } from '@/components/store/SupportForm';
-import { formatTzPhone, waLink } from '@/lib/format';
+import { CALL_CENTRE, CALL_CENTRE_HREF, formatTzPhone, waLink } from '@/lib/format';
 import type { BrandKey } from '@/lib/types';
 import { getBrand, getProducts } from '@/server/catalog';
 import { brandTitle, pageMeta } from '@/server/seo';
@@ -25,6 +25,9 @@ export default async function SupportPage({ params }: { params: Promise<{ brand:
           <div className="eyebrow">Support</div>
           <h1 className="h1-xl">How can we help?</h1>
           <div style={{ fontSize: 15, color: 'var(--muted2)', marginTop: 6 }}>Send details and photos straight to the {brand.name} support team, or chat on WhatsApp.</div>
+          <a href={CALL_CENTRE_HREF} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: 15, fontWeight: 600 }}>
+            Call centre &amp; orders: {CALL_CENTRE}
+          </a>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
           <Link href={`/${key}/track`} style={{ borderRadius: 18, background: 'var(--surface)', padding: 16 }}>

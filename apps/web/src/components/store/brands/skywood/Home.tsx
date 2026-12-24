@@ -18,6 +18,7 @@ import { SkywoodHero } from './Hero';
 import { productLabel } from '@/lib/site';
 import { categoryFilm, SKYWOOD_AT_HOME } from '@/lib/category-media';
 import { FilmTile } from '../mruk/FilmTile';
+import { GiftGuide, HeroDecor, pickGifts } from '../GiftGuide';
 
 type T = (k: MessageKey, v?: Record<string, string | number>) => string;
 
@@ -85,9 +86,11 @@ export function SkywoodHome(props: {
   focus: ProductView | undefined;
   /** Admin switch: false removes the Pay Later section, promise item and every monthly price. */
   payLater: boolean;
+  /** Christmas theme on (Admin › Settings). */
+  season?: boolean;
   t: T;
 }) {
-  const { brand, slides, heroLabels, cats, products, flash, bundles, supplierCount, cities, compare, focus, payLater, t } = props;
+  const { brand, slides, heroLabels, cats, products, flash, bundles, supplierCount, cities, compare, focus, payLater, season, t } = props;
   const b = `/${brand.key}`;
   const perMonth = payLater ? t('perMonthShort') : '';
   const newest = [...products].filter((p) => p.img).sort((x, y) => y.createdAt.localeCompare(x.createdAt) || Number(!!y.img) - Number(!!x.img)).slice(0, 10);
@@ -180,6 +183,7 @@ export function SkywoodHome(props: {
 
   return (
     <div className="sw-home">
+      {season && <HeroDecor />}
       <SkywoodHero slides={heroSlides} labels={heroLabels} dealsHref={`${b}/deals`} />
 
       {/* Service promise */}
@@ -205,6 +209,8 @@ export function SkywoodHome(props: {
           ))}
         </div>
       </section>
+
+      {season && <GiftGuide brand="skywood" gifts={pickGifts(cats, products, new Set([...newest.map((p) => p.img), ...cats.map((c) => c.img)].filter((s): s is string => !!s)))} products={products} t={t} />}
 
       {/* Statement */}
       <section className="sw-statement" data-reveal>

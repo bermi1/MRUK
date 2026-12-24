@@ -17,6 +17,7 @@ import { MRUK_FILM } from './FilmHero';
 import { FilmsHero } from './FilmsHero';
 import { FilmTile } from './FilmTile';
 import { Spotlight } from './Spotlight';
+import { GiftGuide, HeroDecor, pickGifts } from '../GiftGuide';
 import { ShowcaseTabs } from './ShowcaseTabs';
 import { productLabel } from '@/lib/site';
 import { hasPhoto } from '@/lib/photo';
@@ -118,6 +119,8 @@ export function MrukHome(props: {
   // Hero key product: popular, in stock, with a photo not used elsewhere.
   const keyProd = byPopular(shown).find((p) => p.stock > 0 && !used.has(p.img));
   claim(keyProd?.img);
+  const gifts = season ? pickGifts(cats, shown, used) : [];
+  gifts.forEach((g) => claim(g.product.img));
   // Category tiles: each its own photo (a second angle where the catalogue has one).
   const catPics = new Map<string, string>();
   for (const c of cats) {
@@ -147,6 +150,7 @@ export function MrukHome(props: {
 
   return (
     <div className="mu-home mv7">
+      {season && <HeroDecor />}
       {/* 1 · Film hero */}
       <FilmsHero
         films={films}
@@ -176,6 +180,8 @@ export function MrukHome(props: {
           ))}
         </div>
       </nav>
+
+      {season && <GiftGuide brand="mruk" gifts={gifts} products={shown} t={t} />}
 
       {/* 2 · Shop by category */}
       <section className="wrap mv7-sec">

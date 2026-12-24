@@ -4,7 +4,7 @@ import type { SeasonBrand, SeasonState } from '@/server/season';
 import { ActBtn } from './ActBtn';
 import { Pill } from './ui';
 
-const NAME: Record<SeasonBrand, string> = { mruk: 'Mr UK' };
+const NAME: Record<SeasonBrand, string> = { mruk: 'Mr UK', skywood: 'Skywood' };
 
 /** Settings › Seasonal theme: Christmas On/Off per brand (settings permission, confirm, audit-logged). */
 export function SeasonSwitch({ states, brands }: { states: Record<SeasonBrand, SeasonState>; brands: SeasonBrand[] }) {
@@ -12,7 +12,7 @@ export function SeasonSwitch({ states, brands }: { states: Record<SeasonBrand, S
   return (
     <section className="ad-card" id="season" data-testid="season-settings">
       <h2 className="ad-h">Seasonal theme</h2>
-      <p className="ad-sub">Christmas dresses the store in gold accents (header mark, top strip, a few stars in the film). Prices, offers and products do not change. Shows on the store within a minute; no redeploy.</p>
+      <p className="ad-sub">Christmas dresses the store in gold accents (header mark, greeting, lights, snow on the home hero and a gift guide). Prices, offers and products do not change. Shows on the store within a minute; no redeploy.</p>
       <div style={{ marginTop: 6 }}>
         {brands.map((b) => {
           const on = states[b].theme === 'christmas';

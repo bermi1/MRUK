@@ -1196,7 +1196,7 @@ export async function setSeasonAction(brand: string, on: boolean): Promise<Actio
     await setSeason(b, enabled, ctx.email);
     revalidateAdmin();
     revalidatePath('/', 'layout');
-    return { message: `Christmas theme is now ${enabled ? 'on' : 'off'} for Mr UK` };
+    return { message: `Christmas theme is now ${enabled ? 'on' : 'off'} for ${b === 'mruk' ? 'Mr UK' : 'Skywood'}` };
   });
 }
 

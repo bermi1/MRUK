@@ -16,6 +16,7 @@ import QRCode from 'qrcode';
 import { ContactFab } from '@/components/store/ContactFab';
 import '@/styles/mruk.css';
 import '@/styles/skywood.css';
+import '@/styles/season.css';
 import { MessagesProvider } from '@/components/store/Messages';
 import { CompareTray, type TrayItem } from '@/components/store/CompareTray';
 import { ToastProvider } from '@/components/store/Toast';
@@ -73,7 +74,8 @@ export default async function BrandLayout({ children, params }: { children: Reac
   const cmpItems: TrayItem[] = cmp.map((id) => products.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p).map((p) => ({ id: p.id, name: p.name, model: p.model, img: p.img }));
   const cmpCount = cmpItems.length;
   // Pay Later off: CMS copy that promises it is dropped (the announcement falls back to the service promise).
-  const announcement = payLater ? cms.announcement : stripPayLater(cms.announcement) || `${t('trustDelivery')} · ${t('trustWarranty')}`;
+  const baseAnnouncement = payLater ? cms.announcement : stripPayLater(cms.announcement) || `${t('trustDelivery')} · ${t('trustWarranty')}`;
+  const announcement = season === 'christmas' ? `${t('xmGreeting')} · ${baseAnnouncement}` : baseAnnouncement;
   const megaPromo = payLater ? cms.megaPromo : { ...cms.megaPromo, eyebrow: stripPayLater(cms.megaPromo.eyebrow), title: stripPayLater(cms.megaPromo.title) || cms.megaPromo.title };
   // Pay Later labels are not even sent to the browser while it is off.
   const pl = (s: string) => (payLater ? s : '');
@@ -92,6 +94,7 @@ export default async function BrandLayout({ children, params }: { children: Reac
     payLater,
     season: seasonLabel,
     labels: {
+      callCentre: t('callCentre'),
       track: t('trackOrder'),
       language: t('language'),
       suppliers: t('suppliersNearYou'),
@@ -134,6 +137,7 @@ export default async function BrandLayout({ children, params }: { children: Reac
       shopAll: t('shopTitle'),
       payLaterHow: pl(t('payLaterHow')),
       chatWhatsApp: t('chatWhatsApp'),
+      callCentre: t('callCentre'),
       language: t('language'),
       menu: t('menu'),
       close: t('close'),

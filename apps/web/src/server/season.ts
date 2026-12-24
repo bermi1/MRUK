@@ -7,14 +7,13 @@ import { audit } from './audit';
 import { CATALOG_TAG, refreshCatalog } from './catalog';
 
 /**
- * Seasonal storefront theme per brand (Setting season.<brand>, default OFF). Today only Christmas, and only
- * Mr UK has the styling (mruk.css, [data-season='christmas']). To give Skywood the theme later: add it to
- * SEASON_BRANDS and add its styles to skywood.css. Storefront reads go through the catalogue cache (tag
+ * Seasonal storefront theme per brand (Setting season.<brand>, default OFF). Today only Christmas, for
+ * both brands (styles/season.css, plus Mr UK details in mruk.css under [data-season='christmas']). Storefront reads go through the catalogue cache (tag
  * 'catalog', 60 s); setSeason() refreshes it, so a switch shows without a redeploy.
  */
 export type Season = 'christmas';
 export type SeasonState = { theme: Season | null; updatedBy: string; at: string };
-export const SEASON_BRANDS = ['mruk'] as const satisfies readonly BrandKey[];
+export const SEASON_BRANDS = ['mruk', 'skywood'] as const satisfies readonly BrandKey[];
 export type SeasonBrand = (typeof SEASON_BRANDS)[number];
 
 export const seasonKey = (brand: SeasonBrand) => `season.${brand}`;

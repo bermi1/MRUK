@@ -95,7 +95,7 @@ export default async function BrandHome({ params }: { params: Promise<{ brand: s
     return (
       <>
         {ld}
-        <SkywoodHome {...common} flash={flash} focus={focus} />
+        <SkywoodHome {...common} flash={flash} focus={focus} season={season === 'christmas'} />
         {awards}
       </>
     );

@@ -1665,8 +1665,8 @@
 
 /*
  * Seasonal theme: Christmas ("doorway of light"), on only when Admin › Settings switches it on
- * (.brand-root[data-season='christmas']). Gold accents on navy, a gold mark beside the untouched logo,
- * a thin festive top strip and a few still/twinkling stars at the film's top edge (away from copy and
+ * (.brand-root[data-season='christmas']). Gold accents on navy, with the shared
+ * Christmas dressing in season.css, and a few still/twinkling stars at the film's top edge (away from copy and
  * faces). Motion stops under prefers-reduced-motion. Off: none of these selectors match.
  */
 [data-brand='mruk'][data-season='christmas'] {
@@ -1674,16 +1674,6 @@
   --xm-gold-d: #8a6420; /* on white: 5.4:1 */
   --xm-gold-m: #b8892f; /* decorative lines only */
 }
-[data-brand='mruk'] .season-mark { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; color: var(--xm-gold-m); white-space: nowrap; }
-[data-brand='mruk'] .season-mark svg { flex: none; display: block; }
-[data-brand='mruk'] .season-mark-t { padding-left: 8px; border-left: 1px solid rgba(184, 137, 47, 0.45); font-size: 10.5px; font-weight: 600; line-height: 1.2; letter-spacing: 0.2em; text-transform: uppercase; color: var(--xm-gold-d); }
-.appbar-mruk .appbar-logo:has(.season-mark) { display: inline-flex; align-items: center; }
-.appbar-mruk .season-mark { margin-left: 8px; gap: 5px; }
-.appbar-mruk .season-mark-t { padding-left: 6px; font-size: 9.5px; letter-spacing: 0.16em; }
-/* Thin festive strip at the very top: a gold hairline with a soft glow in the middle. */
-[data-brand='mruk'][data-season='christmas'] .mu-util,
-[data-brand='mruk'][data-season='christmas'] .appbar-mruk { border-top: 3px solid transparent; border-image: linear-gradient(90deg, rgba(236, 199, 122, 0.25), var(--xm-gold) 50%, rgba(236, 199, 122, 0.25)) 1; }
-[data-brand='mruk'][data-season='christmas'] .mu-util-brands { color: var(--xm-gold); }
 /* Film: gold eyebrow and a few stars along the top edge (top 22%, right half: clear of the copy). */
 [data-brand='mruk'][data-season='christmas'] .mu-film-eyebrow { color: var(--xm-gold); }
 /* Phones: the copy sits on white below the film, so the eyebrow takes the dark gold (5.4:1). */

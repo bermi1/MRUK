@@ -27,6 +27,10 @@ export function initials(name: string): string {
     .toUpperCase();
 }
 
+/** Call centre and phone orders: one line for both brands. */
+export const CALL_CENTRE = '+255 741 737 373';
+export const CALL_CENTRE_HREF = `tel:${CALL_CENTRE.replace(/\s/g, '')}`;
+
 export function waLink(number: string, text: string): string {
   return `https://wa.me/${number.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 }

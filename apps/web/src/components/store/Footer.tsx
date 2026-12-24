@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { CookieSettingsLink } from './CookieSettingsLink';
 import type { MessageKey } from '@/lib/i18n';
-import { waLink } from '@/lib/format';
+import { CALL_CENTRE, CALL_CENTRE_HREF, waLink } from '@/lib/format';
 import { SOCIAL_KEYS, type BrandView, type CategoryView, type SocialLinks } from '@/lib/types';
 import { CardIcon, PinIcon, RouteIcon, ShieldIcon, SocialIcon, WhatsAppIcon } from '../icons';
 import { Subscribe, type SubscribeLabels } from './Subscribe';
@@ -56,6 +56,10 @@ function Columns({ brand, cats, t, headClass, payLater }: { brand: BrandView; ca
         <Link href={`${b}/support`}>{t('support')}</Link>
         <Link href={`${b}/suppliers`}>{t('suppliersNearYou')}</Link>
         <Link href={`${b}/compare`}>{t('compare')}</Link>
+        <a href={CALL_CENTRE_HREF} className="foot-call">
+          <span>{t('callCentre')}</span>
+          <b>{CALL_CENTRE}</b>
+        </a>
       </nav>
       <nav className="foot-col" aria-label={t('footerOffers')}>
         <p className={headClass}>{t('footerOffers')}</p>

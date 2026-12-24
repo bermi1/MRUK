@@ -16,6 +16,7 @@ export interface MegaProduct {
 }
 
 export interface HeaderLabels {
+  callCentre: string;
   track: string;
   suppliers: string;
   support: string;
@@ -284,6 +285,7 @@ export interface MobileMenuProps {
     shopAll: string;
     payLaterHow: string;
     chatWhatsApp: string;
+    callCentre: string;
     language: string;
     menu: string;
     close: string;

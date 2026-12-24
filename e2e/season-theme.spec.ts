@@ -3,10 +3,12 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { DB_URL, signInOwner } from './paylater';
 
-/** Flip Settings › Seasonal theme for Mr UK (confirm dialog) and wait for the new state. */
-async function setChristmas(page: Page, on: boolean) {
+type B = 'mruk' | 'skywood';
+
+/** Flip Settings › Seasonal theme for one brand (confirm dialog) and wait for the new state. */
+async function setChristmas(page: Page, on: boolean, brand: B = 'mruk') {
   await page.goto('/admin/settings');
-  const row = page.getByTestId('season-mruk');
+  const row = page.getByTestId(`season-${brand}`);
   if ((await row.getAttribute('data-state')) === (on ? 'on' : 'off')) return;
   page.once('dialog', (d) => void d.accept());
   await row.getByRole('button', { name: on ? /Turn on/ : /Turn off/ }).click();
@@ -30,6 +32,7 @@ test('admin switches the Mr UK Christmas theme on (festive marker and logo mark 
   const root = store.locator('.brand-root');
   try {
     await setChristmas(page, false);
+    await setChristmas(page, false, 'skywood');
     await store.goto('/mruk');
     await expect(root).not.toHaveAttribute('data-season', /.+/);
     await expect(store.getByTestId('season-mark')).toHaveCount(0);
@@ -40,7 +43,9 @@ test('admin switches the Mr UK Christmas theme on (festive marker and logo mark 
     await expect(root).toHaveAttribute('data-season', 'christmas');
     await expect(store.locator('.mu-logo').getByTestId('season-mark')).toBeVisible();
     await expect(store.getByTestId('mruk-film')).toContainText(/Raha Nyumbani · Christmas/i);
-    // Skywood is untouched.
+    await expect(store.getByTestId('season-garland')).toBeVisible();
+    await expect(store.getByTestId('gift-guide')).toContainText('Merry Christmas');
+    // Skywood is untouched until its own switch is on.
     await store.goto('/skywood');
     await expect(root).not.toHaveAttribute('data-season', /.+/);
 
@@ -51,6 +56,28 @@ test('admin switches the Mr UK Christmas theme on (festive marker and logo mark 
     await expect(store.getByTestId('season-mark')).toHaveCount(0);
   } finally {
     await setChristmas(page, false).catch(() => undefined);
+    await ctx.close();
+  }
+});
+
+test('Skywood has its own Christmas switch (hat, garland and gift guide), and both stores show the call centre number', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  await signInOwner(page);
+  const ctx = await browser.newContext({ baseURL });
+  const store = await ctx.newPage();
+  try {
+    await setChristmas(page, true, 'skywood');
+    await store.goto('/skywood');
+    await expect(store.locator('.brand-root')).toHaveAttribute('data-season', 'christmas');
+    await expect(store.locator('.sw-logo').getByTestId('season-mark')).toBeVisible();
+    await expect(store.getByTestId('season-garland')).toBeVisible();
+    await expect(store.getByTestId('gift-guide').locator('.xm-gift')).toHaveCount(4);
+    for (const b of ['mruk', 'skywood']) {
+      await store.goto(`/${b}/support`);
+      for (const scope of ['#main', 'footer']) await expect(store.locator(`${scope} a[href="tel:+255741737373"]`)).toBeVisible();
+    }
+  } finally {
+    await setChristmas(page, false, 'skywood').catch(() => undefined);
     await ctx.close();
   }
 });

@@ -3,12 +3,13 @@ import { MAX_ADVANCE_TERM } from '@bt/core';
 import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { fmt } from '@/lib/format';
+import { CALL_CENTRE, CALL_CENTRE_HREF, fmt } from '@/lib/format';
 import { ArrowRightIcon, CloseIcon } from '../../../icons';
 import { PImg } from '../../PImg';
 import { SafeImg } from '../../SafeImg';
 import { LangSwitch } from '../../LangSwitch';
 import { PayLaterMenu } from '../PayLaterMenu';
+import { SeasonMark } from '../SeasonMark';
 import { fill, useAuthModal, useCompact, useMegaMenu, useOverlay, useScrolled, type HeaderProps } from '../shared';
 
 /**
@@ -17,7 +18,7 @@ import { fill, useAuthModal, useCompact, useMegaMenu, useOverlay, useScrolled, t
  * each with a calm dropdown (sub-categories, two pieces, one image). Transparent over the home
  * hero, ivory once the page scrolls. "Menu" opens a full-height index of the collections.
  */
-export function SkywoodHeader({ brand, cms, cats, mega, cartCount, compareCount, user, locale, payLater, labels }: HeaderProps) {
+export function SkywoodHeader({ brand, cms, cats, mega, cartCount, compareCount, user, locale, payLater, season, labels }: HeaderProps) {
   const m = useMegaMenu();
   const { openAuth, modal } = useAuthModal(brand, user);
   const scrolled = useScrolled(24);
@@ -42,6 +43,9 @@ export function SkywoodHeader({ brand, cms, cats, mega, cartCount, compareCount,
   return (
     <>
       <div className="sw-ann d-only">
+        <a href={CALL_CENTRE_HREF} className="sw-call">
+          {labels.callCentre}: <b>{CALL_CENTRE}</b>
+        </a>
         <p>{cms.announcement}</p>
         <LangSwitch locale={locale} label={labels.language} className="sw-lang" />
       </div>
@@ -65,6 +69,7 @@ export function SkywoodHeader({ brand, cms, cats, mega, cartCount, compareCount,
           </div>
           <Link href={b} className="sw-logo" aria-label={`${brand.name} home`}>
             <img src={brand.logo} alt={brand.name} width={104} height={30} />
+            {season && <SeasonMark />}
           </Link>
           <div className="sw-right">
             <button type="button" className="sw-icon" onClick={openAuth}>

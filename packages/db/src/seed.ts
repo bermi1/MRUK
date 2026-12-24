@@ -464,7 +464,8 @@ async function syncTokens() {
   await syncPriceUpdate();
   await syncDemoCleanup();
   await syncProdReset();
-  await syncSeasonLaunch();
+  await syncSeasonLaunch('mruk', 'seasonLaunch.version', 'season-launch-1');
+  await syncSeasonLaunch('skywood', 'seasonLaunch.skywood', 'season-launch-1');
 }
 
 /**
@@ -652,25 +653,24 @@ async function syncProdReset() {
 }
 
 /**
- * Launch: switch the Mr UK Christmas theme ON once (same Setting and format as Admin › Settings › Seasonal theme).
- * Runs one time only (Setting "seasonLaunch.version"), so staff can switch it off afterwards and it stays off.
+ * Launch: switch a brand's Christmas theme ON once (same Setting and format as Admin › Settings › Seasonal theme).
+ * Runs one time only (one version Setting per brand), so staff can switch it off afterwards and it stays off.
  */
-const SEASON_LAUNCH_KEY = 'seasonLaunch.version';
-const SEASON_LAUNCH_VERSION = 'season-launch-1';
-async function syncSeasonLaunch() {
+async function syncSeasonLaunch(brand: 'mruk' | 'skywood', launchKey: string, version: string) {
+  const key = `season.${brand}`;
   if (!process.env.VERCEL) return;
-  const done = await prisma.setting.findUnique({ where: { key: SEASON_LAUNCH_KEY } });
-  if ((done?.value as { version?: string } | null)?.version === SEASON_LAUNCH_VERSION) {
-    console.log(`Season launch ${SEASON_LAUNCH_VERSION} already applied.`);
+  const done = await prisma.setting.findUnique({ where: { key: launchKey } });
+  if ((done?.value as { version?: string } | null)?.version === version) {
+    console.log(`Season launch ${brand} ${version} already applied.`);
     return;
   }
   const actor = 'system:season-launch';
   const at = new Date().toISOString();
   const season = { theme: 'christmas', updatedBy: actor, at };
-  await prisma.setting.upsert({ where: { key: 'season.mruk' }, update: { value: season }, create: { key: 'season.mruk', value: season } });
-  await prisma.auditLog.create({ data: { actor, action: 'season.christmas.on', entity: 'Setting', entityId: 'season.mruk', diff: { theme: 'christmas', version: SEASON_LAUNCH_VERSION } } });
-  await prisma.setting.upsert({ where: { key: SEASON_LAUNCH_KEY }, update: { value: { version: SEASON_LAUNCH_VERSION, at } }, create: { key: SEASON_LAUNCH_KEY, value: { version: SEASON_LAUNCH_VERSION, at } } });
-  console.log('Season launch: Mr UK Christmas theme switched on (staff can switch it off in Admin › Settings).');
+  await prisma.setting.upsert({ where: { key }, update: { value: season }, create: { key, value: season } });
+  await prisma.auditLog.create({ data: { actor, action: 'season.christmas.on', entity: 'Setting', entityId: key, diff: { theme: 'christmas', version } } });
+  await prisma.setting.upsert({ where: { key: launchKey }, update: { value: { version, at } }, create: { key: launchKey, value: { version, at } } });
+  console.log(`Season launch: ${brand} Christmas theme switched on (staff can switch it off in Admin › Settings).`);
 }
 
 const PRICE_UPDATE_KEY = 'priceUpdate.version';
@@ -1084,6 +1084,7 @@ async function main() {
       { key: 'payLater.skywood', value: { enabled: false, updatedBy: 'seed', at: new Date().toISOString() } },
       // Seasonal storefront theme (Admin › Settings › Seasonal theme) starts OFF.
       { key: 'season.mruk', value: { theme: null, updatedBy: 'seed', at: new Date().toISOString() } },
+      { key: 'season.skywood', value: { theme: null, updatedBy: 'seed', at: new Date().toISOString() } },
     ],
   });
 

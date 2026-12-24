@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { setLocaleAction } from '@/app/actions/store';
-import { ArrowRightIcon, ChevronRightIcon, CloseIcon, CompareIcon, GlobeIcon, GridIcon, HelpIcon, PinIcon, RouteIcon, SearchIcon, TagIcon, WhatsAppIcon } from '../../icons';
+import { ArrowRightIcon, ChevronRightIcon, CloseIcon, CompareIcon, GlobeIcon, GridIcon, HelpIcon, PhoneIcon, PinIcon, RouteIcon, SearchIcon, TagIcon, WhatsAppIcon } from '../../icons';
+import { CALL_CENTRE, CALL_CENTRE_HREF } from '@/lib/format';
 import { SafeImg } from '../SafeImg';
 import { fill, useMobileMenu, type MobileMenuProps } from './shared';
 
@@ -110,6 +111,12 @@ export function MobileDrawer({ brand, brandName, cats, labels, locale, whatsapp,
                     <span>{l}</span>
                   </Link>
                 ))}
+                <a href={CALL_CENTRE_HREF}>
+                  <PhoneIcon size={20} />
+                  <span>
+                    {labels.callCentre}: {CALL_CENTRE}
+                  </span>
+                </a>
                 <a href={whatsapp} target="_blank" rel="noopener noreferrer">
                   <WhatsAppIcon size={20} color="currentColor" />
                   <span>{labels.chatWhatsApp}</span>
