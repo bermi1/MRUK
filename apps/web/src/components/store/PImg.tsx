@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { modelShort } from '@/lib/format';
-import { img, imgLadder } from '@/lib/img';
+import { img, imgLadder, recheckBroken } from '@/lib/img';
 import kinds from '@/lib/image-kinds.json';
 
 // Bundled photos without transparency: 'flat' (white background) blends into the tile, 'photo' fills the frame.
@@ -26,7 +26,7 @@ export function PImg({ src, alt, model, sub, size = 'md', cover = false, classNa
   useEffect(() => {
     const i = ref.current;
     if (i && i.complete) {
-      if (i.naturalWidth === 0) setBroken(true);
+      if (i.naturalWidth === 0) recheckBroken(i, src, () => setBroken(true));
       else setLoaded(true);
     } else setLoaded(false);
   }, [src]);

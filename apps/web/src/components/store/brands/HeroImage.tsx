@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { img, imgSet, type ImgWidth } from '@/lib/img';
+import { img, imgSet, recheckBroken, type ImgWidth } from '@/lib/img';
 
 /**
  * Hero image. The first slide is the LCP element: eager, fetchPriority=high and never
@@ -36,7 +36,7 @@ export function HeroImage({
   useEffect(() => {
     setBroken(false);
     const i = ref.current;
-    if (i && i.complete && i.naturalWidth === 0) setBroken(true);
+    if (i && i.complete && i.naturalWidth === 0) recheckBroken(i, src, () => setBroken(true));
   }, [src, mobileSrc]);
   // No photo, or it failed: show nothing rather than a drawn icon.
   if (!src || broken) return null;

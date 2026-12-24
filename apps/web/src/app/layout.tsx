@@ -50,7 +50,7 @@ export const viewport: Viewport = { themeColor: '#1D2366', width: 'device-width'
  * When the image optimiser refuses a photo (Vercel answers 402 once the plan's monthly allowance is used), load the
  * original file instead of leaving a blank tile. Runs before hydration, ahead of each image's own onError.
  */
-const IMG_FALLBACK = `document.addEventListener('error',function(e){var i=e.target;if(!i||i.tagName!=='IMG')return;var u=new URL(i.currentSrc||i.src,location.href);if(u.pathname!=='/_next/image')return;var o=u.searchParams.get('url');if(!o)return;e.stopImmediatePropagation();i.removeAttribute('srcset');i.src=o},true)`;
+const IMG_FALLBACK = `document.addEventListener('error',function(e){var i=e.target;if(!i||i.tagName!=='IMG')return;var u=new URL(i.currentSrc||i.src,location.href);if(u.pathname!=='/_next/image')return;var o=u.searchParams.get('url');if(!o)return;e.stopImmediatePropagation();i.parentElement.querySelectorAll(':scope > source').forEach(function(s){s.removeAttribute('srcset')});i.removeAttribute('srcset');i.src=o},true)`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();

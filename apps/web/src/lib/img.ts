@@ -29,3 +29,21 @@ export function imgLadder(src: string, min: ImgWidth, max: ImgWidth): string | u
     .map((w) => `${img(src, w)} ${w}w`)
     .join(', ');
 }
+
+/**
+ * For an image that already looks broken when its component starts. The optimiser may have refused it (402) moments
+ * ago, with the swap to the original file (IMG_FALLBACK, app/layout.tsx) still under way: use the original, and
+ * report the photo as broken only when that file fails too.
+ */
+export function recheckBroken(i: HTMLImageElement, original: string, onBroken: () => void): void {
+  const used = new URL(i.currentSrc || i.src, location.href);
+  const file = (used.pathname === '/_next/image' && used.searchParams.get('url')) || original;
+  if (used.pathname === '/_next/image') {
+    i.parentElement?.querySelectorAll(':scope > source').forEach((s) => s.removeAttribute('srcset'));
+    i.removeAttribute('srcset');
+    i.src = file;
+  }
+  const probe = new Image();
+  probe.onerror = onBroken;
+  probe.src = file;
+}
