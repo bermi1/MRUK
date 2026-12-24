@@ -12,7 +12,7 @@ export function SeasonSwitch({ states, brands }: { states: Record<SeasonBrand, S
   return (
     <section className="ad-card" id="season" data-testid="season-settings">
       <h2 className="ad-h">Seasonal theme</h2>
-      <p className="ad-sub">Christmas dresses the store in gold accents (header mark, greeting, lights, snow on the home hero and a gift guide). Prices, offers and products do not change. Shows on the store within a minute; no redeploy.</p>
+      <p className="ad-sub">Christmas dresses the store in its own brand colours (hat on the logo, greeting, garland, lights and a gift guide). Prices, offers and products do not change. Shows on the store within a minute; no redeploy.</p>
       <div style={{ marginTop: 6 }}>
         {brands.map((b) => {
           const on = states[b].theme === 'christmas';

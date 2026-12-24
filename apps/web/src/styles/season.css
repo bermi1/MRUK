@@ -1,14 +1,14 @@
 /*
  * Christmas theme shared by both brands (.brand-root[data-season='christmas'], Admin › Settings).
- * Red, green and gold for both: Mr UK leads with red, Skywood with green. Renders: tools/render-christmas.py. Motion only when the visitor allows it.
+ * Each brand keeps its own colours: Mr UK navy, sky, white and gold; Skywood espresso, ivory and bronze. Renders: tools/render-christmas.py. Motion only when the visitor allows it.
  */
-[data-season='christmas'] { --xm-gold: #ecc77a; --xm-band: radial-gradient(60% 90% at 85% 40%, #c41e2c, rgba(196, 30, 44, 0) 70%), linear-gradient(180deg, #7d0d18, #a01320); }
-[data-brand='skywood'][data-season='christmas'] { --xm-band: radial-gradient(60% 90% at 85% 40%, #1c6b45, rgba(28, 107, 69, 0) 70%), linear-gradient(180deg, #0c3322, #124a31); }
+[data-season='christmas'] { --xm-gold: #ecc77a; --xm-on-gold: #12164a; --xm-band: radial-gradient(60% 90% at 85% 45%, #2f3aa0, rgba(47, 58, 160, 0) 70%), linear-gradient(180deg, #0e1240, #1d2366); --xm-garland: url('/img/season/garland-mruk.webp'); }
+[data-brand='skywood'][data-season='christmas'] { --xm-gold: #dcbb85; --xm-on-gold: #241c13; --xm-band: radial-gradient(60% 90% at 85% 45%, #5f452a, rgba(95, 69, 42, 0) 70%), linear-gradient(180deg, #1b140d, #2f2418); --xm-garland: url('/img/season/garland-skywood.webp'); }
 
-.xm-gifts { position: relative; isolation: isolate; margin-top: 48px; padding: 112px 0 56px; background: var(--xm-band); color: #fff; }
-/* Rendered bulb string; two glow layers take turns so alternate bulbs twinkle. */
-.xm-lights { position: absolute; z-index: 1; inset: -10px 0 auto; height: 100px; background: url('/img/season/lights.webp') 50% 0 / 640px auto repeat-x; pointer-events: none; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
-.xm-lights::before, .xm-lights::after { content: ''; position: absolute; inset: 0; z-index: -1; background: url('/img/season/lights-glow0.webp') 50% 0 / 640px auto repeat-x; opacity: 0.8; }
+.xm-gifts { position: relative; isolation: isolate; margin-top: 48px; padding: 212px 0 56px; background: var(--xm-band); color: #fff; }
+/* LED curtain: rod, beaded strings, neon trees, reindeer, bells and stars. Two glow layers take turns, so shapes and stars twinkle. */
+.xm-lights { position: absolute; z-index: 1; inset: 0 0 auto; height: 193px; background: url('/img/season/lights.webp') 50% 0 / 800px auto repeat-x; pointer-events: none; }
+.xm-lights::before, .xm-lights::after { content: ''; position: absolute; inset: 0; z-index: -1; background: url('/img/season/lights-glow0.webp') 50% 0 / 800px auto repeat-x; opacity: 0.9; }
 .xm-lights::after { background-image: url('/img/season/lights-glow1.webp'); }
 .xm-kicker { margin: 0 0 8px; font-size: 13px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--xm-gold); }
 .xm-gifts h2 { margin: 0 0 28px; font-size: 40px; line-height: 1.15; font-weight: 300; letter-spacing: -0.02em; text-wrap: balance; color: #fff; }
@@ -24,8 +24,8 @@
 .xm-gift-s { font-size: 14.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.88); }
 .xm-budgets { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 32px; font-size: 14px; }
 .xm-budgets > span { margin-right: 8px; color: var(--xm-gold); }
-.xm-budgets a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(236, 199, 122, 0.6); }
-.xm-budgets a:hover { background: var(--xm-gold); color: #12164a; }
+.xm-budgets a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--xm-gold); }
+.xm-budgets a:hover { background: var(--xm-gold); color: var(--xm-on-gold); }
 
 /* Snow stays inside the hero film. */
 [data-season='christmas'] .mu-home, [data-season='christmas'] .sw-home { position: relative; }
@@ -61,27 +61,20 @@
 .mu-hdr.is-scrolled .season-mark { transform: scale(0.86); }
 .sw-hdr.is-scrolled .season-mark { transform: scale(0.88); transition: transform 0.6s var(--sw-slow); }
 
-/* Top bars, candy-cane stripe and main buttons. */
-[data-season='christmas'] { --xm-candy: repeating-linear-gradient(115deg, #c41e2c 0 12px, #fff 12px 20px, #14693f 20px 32px, #fff 32px 40px); }
-[data-brand='mruk'][data-season='christmas'] .mu-util { background: #a81522; color: #fff; }
-[data-brand='skywood'][data-season='christmas'] .sw-ann { background: #0f5132; color: #fff; }
+/* Top bars, candy-cane stripe and dot. */
+[data-season='christmas'] { --xm-candy: repeating-linear-gradient(115deg, #1d2366 0 12px, #fff 12px 20px, #0098da 20px 32px, #fff 32px 40px); }
+[data-brand='skywood'][data-season='christmas'] { --xm-candy: repeating-linear-gradient(115deg, #241c13 0 12px, #fbf8f3 12px 20px, #a87b45 20px 32px, #fbf8f3 32px 40px); }
 [data-season='christmas'] .mu-util::before, [data-season='christmas'] .sw-ann::before, [data-season='christmas'] .appbar::before, [data-season='christmas'] .mu-foot::before, [data-season='christmas'] .sw-foot::before { content: ''; display: block; height: 6px; background: var(--xm-candy); }
 [data-season='christmas'] .appbar::before { position: absolute; inset: 0 0 auto; height: 4px; }
 [data-season='christmas'] .sw-foot::before { margin-top: -96px; margin-bottom: 90px; }
-[data-brand='mruk'][data-season='christmas'] .mu-cart, [data-brand='mruk'][data-season='christmas'] .mv7-offer-cta { background: #14693f; }
-[data-brand='mruk'][data-season='christmas'] .mu-film-cta .mu-btn-sky { background: #c41e2c; color: #fff; }
-[data-brand='skywood'][data-season='christmas'] .sw-hero .sw-hero-cta a.sw-btn:not(.sw-btn-ghost) { background: #b81a28 !important; color: #fff !important; }
-
 [data-brand='skywood'][data-season='christmas'] :is(.sw-call, .sw-lang) { top: 6px; height: 34px; transform: none; display: flex; align-items: center; }
 
 [data-brand='mruk'][data-season='christmas'] .mu-ann-dot { background: #f6dca3; box-shadow: 0 0 0 4px rgba(246, 220, 163, 0.28); }
-[data-brand='mruk'][data-season='christmas'] .mu-cart :is(.mu-count, .mu-cart-n, [data-testid='cart-count']) { background: #fff; color: #14693f; }
-[data-brand='mruk'][data-season='christmas'] .mv7-trust { background: #fdf3e7; }
 /* Film copy stays readable over any frame. */
 @media (min-width: 768px) { [data-brand='mruk'][data-season='christmas'] .mv-films .mu-film-shade { background: linear-gradient(90deg, rgba(8, 8, 28, 0.82), rgba(8, 8, 28, 0.6) 26%, rgba(8, 8, 28, 0) 54%), linear-gradient(0deg, rgba(8, 8, 28, 0.45), rgba(8, 8, 28, 0) 45%); } }
 
 /* Garland along the top of the hero film (tiles seamlessly). */
-.xm-garland { position: absolute; z-index: 3; inset: -14px 0 auto; height: 134px; background: url('/img/season/garland.webp') 50% 0 / 640px auto repeat-x; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.35)); pointer-events: none; }
+.xm-garland { position: absolute; z-index: 3; inset: -14px 0 auto; height: 134px; background: var(--xm-garland) 50% 0 / 640px auto repeat-x; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.35)); pointer-events: none; }
 @media (min-width: 768px) { [data-brand='skywood'] .xm-garland { top: 116px; height: 88px; background-position-x: calc(50% + 105px); background-size: 420px auto; } }
 
 .xm-garland::after { content: ''; position: absolute; inset: 0; background-image: url('/img/season/garland-glow.webp'); background-position: inherit; background-size: inherit; background-repeat: repeat-x; }
@@ -95,9 +88,9 @@
 @media (max-width: 1100px) { .xm-gifts > .wrap { padding-right: 250px; } .xm-tree { width: 220px; } .xm-grid { grid-template-columns: 1fr 1fr; } }
 
 @media (max-width: 767px) {
-  .xm-lights { height: 70px; background-size: 420px auto; }
-  .xm-lights::before, .xm-lights::after { background-size: 420px auto; }
-  .xm-gifts { margin-top: 28px; padding: 84px 0 36px; }
+  .xm-lights { height: 121px; background-size: 500px auto; }
+  .xm-lights::before, .xm-lights::after { background-size: 500px auto; }
+  .xm-gifts { margin-top: 28px; padding: 146px 0 36px; }
   .xm-gifts h2 { font-size: 28px; margin-bottom: 20px; }
   .xm-grid { grid-template-columns: 1fr 1fr; gap: 20px 12px; }
   .xm-gift-t { font-size: 15.5px; }

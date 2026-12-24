@@ -1,4 +1,4 @@
-"""Christmas decorations (Santa hat, tree, garland) as real 3D renders. pip install bpy (Python 3.13), then:\n  python tools/render-christmas.py hat-mruk|hat-skywood|tree|garland|lights SCALE SAMPLES /abs/out.png [MODE]   (hats need BRAND_DIR=apps/web/public/brand; tools/compose-christmas.py builds the site's WebP files)\n"""
+"""Christmas decorations (Santa hat, tree, garland) as real 3D renders. pip install bpy (Python 3.13), then:\n  python tools/render-christmas.py hat-mruk|hat-skywood|tree|garland|lights SCALE SAMPLES /abs/out.png [MODE]   (brand colours: THEME=mruk|skywood; hats need BRAND_DIR=apps/web/public/brand; tools/compose-christmas.py builds the site's WebP files)\n"""
 import bpy,sys,math,random,numpy as np
 from mathutils import Vector,Matrix,Euler
 what,q=sys.argv[1],float(sys.argv[2]); MODE=sys.argv[5] if len(sys.argv)>5 else 'full'  # full | glow | glow0 | glow1 | shade | plain (last two: logo shadow passes)
@@ -12,9 +12,13 @@ def mat(name,c,rough=.4,metal=0,emit=0,sheen=0,coat=0,sss=0):
     if sheen:s('Sheen Tint',(1,.35,.35,1));s('Sheen Roughness',.35)
     if emit:s('Emission Color',(*c,1));s('Emission Strength',emit)
     return m
-RED=mat('red',(.55,.004,.012),.14,.25,coat=1); GREEN=mat('green',(.004,.13,.035),.16,.35,coat=1); GOLD=mat('gold',(.9,.52,.12),.2,1)
-VEL=mat('velvet',(.42,.003,.01),.75,sheen=.7); FUR=mat('fur',(.98,.97,.95),.6,sss=.0); LEAF=[mat('l%d'%i,c,.5) for i,c in enumerate([(.012,.085,.022),(.02,.13,.035),(.035,.17,.05)])]
-STEM=mat('stem',(.09,.045,.02),.8); BULB=mat('bulb',(1,.62,.2),.3,emit=2.6); RIB=mat('rib',(.6,.006,.015),.35,sheen=.4); PR=mat('pr',(.5,.006,.014),.45); PG=mat('pg',(.01,.16,.05),.45); CAP=mat('cap',(.85,.6,.25),.3,1)
+# Brand palettes (THEME env): a = main bauble, b = second bauble, vel = hat, rib = ribbons, p1/p2 = gift papers. Linear RGB.
+import os; TH=os.environ.get('THEME') or (what[4:] if what.startswith('hat-') else 'mruk')
+PAL={'mruk':dict(a=(.004,.045,.40),b=(.86,.89,.95),gold=(.9,.52,.12),vel=(.004,.05,.40),tint=(.35,.6,1,1),rib=(.006,.06,.46),p1=(.006,.045,.36),p2=(.84,.87,.93),am=.35),
+     'skywood':dict(a=(.30,.12,.03),b=(.87,.80,.66),gold=(.88,.58,.26),vel=(.36,.17,.045),tint=(1,.82,.5,1),rib=(.74,.50,.24),p1=(.022,.017,.012),p2=(.84,.76,.62),am=.85)}[TH]
+RED=mat('a',PAL['a'],.14,PAL['am'],coat=1); GREEN=mat('b',PAL['b'],.2,.1,coat=1); GOLD=mat('gold',PAL['gold'],.2,1)
+VEL=mat('velvet',PAL['vel'],.75,sheen=.7); VEL.node_tree.nodes['Principled BSDF'].inputs['Sheen Tint'].default_value=PAL['tint']; FUR=mat('fur',(.98,.97,.95),.6,sss=.0); LEAF=[mat('l%d'%i,c,.5) for i,c in enumerate([(.012,.085,.022),(.02,.13,.035),(.035,.17,.05)])]
+STEM=mat('stem',(.09,.045,.02),.8); BULB=mat('bulb',(1,.62,.2),.3,emit=2.6); RIB=mat('rib',PAL['rib'],.32,.25,sheen=.3); RIB.node_tree.nodes['Principled BSDF'].inputs['Sheen Tint'].default_value=PAL['tint']; PR=mat('pr',PAL['p1'],.4); PG=mat('pg',PAL['p2'],.45); CONE=mat('cone',(.10,.045,.018),.6); CAP=mat('cap',(.85,.6,.25),.3,1)
 def obj(name,v,f,m,smooth=True):
     me=bpy.data.meshes.new(name); me.from_pydata(v,[],f); 
     if smooth: me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
@@ -196,33 +200,53 @@ if what=='garland':
         for x,s in((0,.44),(L/2,.44)): bow((x+w,-.55,sag(x)+.02),s,RIB)
         for k,x,dl,r in(('r',1.35,.72,.17),('o',1.95,.98,.13),('g',2.6,.66,.16),('g',5.4,.66,.16),('o',6.05,.98,.13),('r',6.65,.72,.17)):
             z=sag(x)-dl; bauble(k,Vector((x+w,-.3,z)),r); add(tube([(x+w,-.3,z+r),(x+w,-.3,sag(x))],.008,GOLD,6))
+    def cone(p,a,sz):
+        M=Matrix.Translation(p)@Matrix.Rotation(a,4,'Y')@Matrix.Scale(sz,4); me=sphere(CONE,16)
+        for i in range(70):
+            t=i/70; z=.9-1.9*t; rr=.62*math.sin(math.pi*(.12+.8*t))**.8; an=i*2.39996
+            add(me,M@Matrix.Translation((rr*math.cos(an),rr*math.sin(an),z))@Matrix.Rotation(an,4,'Z')@Matrix.Rotation(.5,4,'Y')@Matrix.Diagonal((.3,.24,.07,1)))
+    for w in(-L,0,L):
+        for x,a in((.75,.5),(2.95,-.5),(4.75,.6),(7.2,-.6)): cone(Vector((x+w,-.5,sag(x)-.02)),a,.17)
     area((4-5,-7,6),(4,0,0),6,900);area((4+6,-6,2),(4,0,0),6,350,(1,.9,.8));area((4,5,6),(4,0,0),6,500)
     cam((L/2,-14,-.32),(L/2,0,-.32),L,1920,528)
-if what=='lights':
-    L=8.0; wire=mat('wire',(.012,.05,.022),.45); COL=[(.8,.004,.008),(1,.3,.012),(.0,.36,.05),(1,.5,.1)]
-    BM=[[mat(f'bulb{p}{i}',c_,.08,emit=.75,coat=1) for i,c_ in enumerate(COL)] for p in(0,1)]
-    for m,c_ in [(m,c_) for row in BM for m,c_ in zip(row,COL)]:  # hot filament core, saturated glass at the edge
-        t=m.node_tree; lw=t.nodes.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value=.35; rp=t.nodes.new('ShaderNodeValToRGB'); e=rp.color_ramp.elements
-        e[0].position=.0; e[0].color=(*[min(1.6,x*1.3+y) for x,y in zip(c_,(.45,.26,.07))],1); e[1].position=.42; e[1].color=(*c_,1); x=e.new(1); x.color=(*[v*.35 for v in c_],1)
-        t.links.new(lw.outputs['Facing'],rp.inputs[0]); t.links.new(rp.outputs[0],t.nodes['Principled BSDF'].inputs['Emission Color'])
-    y=lambda x:-.5*(.5-.5*math.cos(2*math.pi*x/4))
-    for ph in(0,math.pi): add(tube([(x,.03*math.sin(x*9+ph),y(x)+.022*math.cos(x*9+ph)) for x in np.linspace(-1,9,500)],.026,wire,8))
-    prof=[(0,0),(.055,.0),(.085,-.05),(.105,-.12),(.1,-.2),(.07,-.29),(.03,-.35),(0,-.37)]
-    def lathe(m):
-        V=[];F=[];K=32
-        for r_,z in prof: V+=[(r_*math.cos(2*math.pi*a/K),r_*math.sin(2*math.pi*a/K),z) for a in range(K)]
-        for i in range(len(prof)-1): F+=[(i*K+a,i*K+(a+1)%K,(i+1)*K+(a+1)%K,(i+1)*K+a) for a in range(K)]
-        return obj('c9',V,F,m)
-    ML=[[lathe(m) for m in row] for row in BM]; SO=tube([(0,0,.02),(0,0,-.11)],lambda t:.07,CAP,20)
-    n=16
-    for i in range(-2,n+2):
-        x=L*(i+.5)/n; j=i%n; M=Matrix.Translation((x,-.02,y(x)))@Matrix.Rotation(math.radians([-9,6,-3,10][j%4]),4,'Y')
-        add(SO,M); o=add(ML[j%2][(j*3+j//4)%4],M@Matrix.Translation((0,0,-.09))); o.modifiers.new('s','SUBSURF').render_levels=2
-    area((0,-7,6),(4,0,0),6,500);area((9,-6,2),(4,0,0),6,200,(1,.9,.8))
-    cam((L/2,-14,-.42),(L/2,0,-.42),L,1920,336)
+if what=='lights':  # LED window curtain: rod, beaded strings, neon tree / reindeer / bell with stars between (tiles every 8 units)
+    L=8.0; HOT=(1,.30,.018); LED=[]; HOTB=[]
+    for p in(0,1):
+        m=mat(f'bulb{p}',HOT,.3,emit=1); t=m.node_tree; lw=t.nodes.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value=.4; rp=t.nodes.new('ShaderNodeValToRGB'); e=rp.color_ramp.elements
+        e[0].color=(1,.56,.11,1); e[1].position=.7; e[1].color=(*HOT,1); t.links.new(lw.outputs['Facing'],rp.inputs[0]); t.links.new(rp.outputs[0],t.nodes['Principled BSDF'].inputs['Emission Color']); LED.append(m); b=t.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.02,.01,0,1); b.inputs['Roughness'].default_value=.6
+        HOTB.append(mat(f'bulb{p}h',(1,.80,.36),.5,emit=1))
+    WIRE=mat('clear',(.85,.78,.62),.25); ROD=mat('rod',(.8,.62,.36),.22,1)
+    add(tube([(-1,0,0),(9,0,0)],.038,ROD,24)); 
+    for ph in(0,2.1,4.2): add(tube([(x,.052*math.sin(x*math.pi*4+ph),.052*math.cos(x*math.pi*4+ph)) for x in np.linspace(-1,9,900)],.011,WIRE,8))
+    def smooth(P,closed,n=9):
+        P=[Vector((x,0,y)) for x,y in P]; N=len(P); out=[]
+        for i in range(N if closed else N-1):
+            g=(lambda k:P[k%N]) if closed else (lambda k:P[min(max(k,0),N-1)]); a,b,c,d=g(i-1),g(i),g(i+1),g(i+2)
+            for k in range(n):
+                t=k/n; out.append(.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3))
+        return out+([out[0]] if closed else [P[-1]])
+    line=lambda P,closed:[Vector((a[0]+(b[0]-a[0])*t,0,a[1]+(b[1]-a[1])*t)) for a,b in zip(P,P[1:]+P[:1]) for t in(0,.06,.5,.94)]+[Vector((P[0][0],0,P[0][1]))]
+    star=[(math.sin(k*math.pi/5)*(1 if k%2==0 else .45),math.cos(k*math.pi/5)*(1 if k%2==0 else .45)) for k in range(10)]
+    half=[(0,1),(.27,.62),(.14,.64),(.42,.27),(.24,.29),(.56,-.14),(.13,-.14),(.13,-.32)]; tree=half+[(-x,y) for x,y in half[:0:-1]]
+    bell=[(-.5,-.2),(-.4,-.02),(-.34,.28),(-.24,.56),(0,.68),(.24,.56),(.34,.28),(.4,-.02),(.5,-.2)]
+    deer=[(-.50,.42),(-.36,.55),(-.24,.56),(-.13,.38),(.02,.22),(.26,.21),(.42,.27),(.52,.38),(.50,.20),(.43,.02),(.50,-.14),(.44,-.42),(.37,-.42),(.39,-.16),(.27,-.04),(.05,-.01),(-.10,-.05),(-.12,-.22),(-.07,-.42),(-.14,-.42),(-.21,-.2),(-.27,.06),(-.29,.28),(-.38,.34),(-.49,.35)]
+    shapes={'star':[(line(star,True),.2)],'tree':[(line(tree,True),.52),(smooth([(-.2,.42),(0,.33),(.16,.42)],False),.52),(smooth([(-.32,.08),(0,-.03),(.28,.1)],False),.52)],
+      'bell':[(smooth(bell,False),.6),(smooth([(-.5,-.2),(0,-.27),(.5,-.2)],False),.6),(smooth([(-.1,-.28),(-.07,-.4),(.07,-.4),(.1,-.28)],False),.6),(smooth([(0,.68),(-.24,.9),(-.3,.7),(0,.68),(.3,.7),(.24,.9),(0,.68)],False),.6)],
+      'deer':[(smooth(deer,True),.62),(smooth([(-.23,.0),(-.38,-.08),(-.34,-.27)],False),.62),(smooth([(.31,-.04),(.23,-.2),(.28,-.4)],False),.62),(smooth([(-.26,.57),(-.25,.72),(-.12,.86),(-.14,1.02)],False),.62),(smooth([(-.16,.82),(-.02,.86),(.04,.98)],False),.62),(smooth([(-.25,.72),(-.4,.8),(-.42,.95)],False),.62),(smooth([(-.24,.66),(-.06,.7),(.04,.76)],False),.62)]}
+    top={'star':.2,'tree':.52,'bell':.49,'deer':.63}; seq=['tree','star','deer','star','bell','star']*2; ball=[sphere(m,16) for m in HOTB]; clear=sphere(WIRE,12)
+    for i in range(-1,13):
+        k=seq[i%12]; x=L*(i+.5)/12; p=1 if k=='star' else 0; drop=[.74,.86,.7,.98,.72,.9][i%6]; y=-drop-top[k]; ax=x-(.087 if k=='deer' else 0); end=drop+{'deer':.03,'bell':.08}.get(k,0)
+        add(tube([(ax+.006*math.sin(z*40),-.05,-z) for z in np.linspace(0,end,40)],.0085,WIRE,6))
+        for z in np.arange(.1,end-.03,.045): add(clear,Matrix.Translation((ax,-.05,-z))@Matrix.Scale(.0145,4))
+        for f_ in(.3,.58,.86): add(ball[p],Matrix.Translation((ax,-.06,-drop*f_))@Matrix.Scale(.03,4))
+        for P,sc_ in shapes[k]:
+            Q=[Vector((x+v.x*sc_,-.05,y+v.z*sc_)) for v in P]; add(tube(Q,.0135,LED[p],10))
+            for q_ in Q[::(2 if len(Q)<50 and k=='star' else 4 if k=='tree' and len(Q)>40 else 7)]: add(ball[p],Matrix.Translation(q_+Vector((0,-.005,0)))@Matrix.Scale(.021,4))
+    area((0,-7,6),(4,0,0),6,420);area((9,-6,2),(4,0,0),6,200,(1,.9,.8))
+    cam((L/2,-14,-.86),(L/2,0,-.86),L,1920,480)
 if MODE.startswith('glow'):  # only the lit bulbs, hidden where something is in front of them
     for m in bpy.data.materials:
-        if m.name=='bulb' or (m.name.startswith('bulb') and MODE in('glow','glow'+m.name[4])): continue
+        if m.name=='bulb' or (m.name[:5] in('bulb0','bulb1') and MODE in('glow','glow'+m.name[4])): continue
         m.node_tree.nodes.clear(); o=m.node_tree.nodes.new('ShaderNodeOutputMaterial'); h=m.node_tree.nodes.new('ShaderNodeHoldout'); m.node_tree.links.new(h.outputs[0],o.inputs[0])
 sc.render.engine='CYCLES'; cy=sc.cycles; cy.samples=int(sys.argv[3]); cy.use_adaptive_sampling=True; cy.adaptive_threshold=.03; cy.use_denoising=True; cy.max_bounces=6
 sc.render.film_transparent=True; sc.view_settings.view_transform='Standard'; sc.view_settings.exposure=.1

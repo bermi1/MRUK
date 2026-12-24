@@ -46,7 +46,7 @@ export function GiftGuide({ brand, gifts, products, t }: { brand: 'mruk' | 'skyw
       <span className="xm-lights" aria-hidden="true" />
       <div className="wrap">
         <span className="xm-tree" aria-hidden="true">
-          <img src="/img/season/tree.webp" alt="" width={640} height={853} loading="lazy" decoding="async" />
+          <img src={`/img/season/tree-${brand}.webp`} alt="" width={640} height={853} loading="lazy" decoding="async" />
         </span>
         <p className="xm-kicker">{t('xmGreeting')}</p>
         <h2 id="xm-gifts-t">{t('xmGiftsTitle')}</h2>
