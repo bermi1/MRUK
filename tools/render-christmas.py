@@ -1,7 +1,8 @@
-"""Christmas decorations (Santa hat, tree, garland) as real 3D renders. pip install bpy (Python 3.13), then:\n  python tools/render-christmas.py hat|tree|garland SCALE SAMPLES /abs/out.png   (site: .8 96, 1 80, 1 80; saved as WebP in apps/web/public/img/season)\n"""
+"""Christmas decorations (Santa hat, tree, garland) as real 3D renders. pip install bpy (Python 3.13), then:\n  python tools/render-christmas.py hat-mruk|hat-skywood|tree|garland|lights SCALE SAMPLES /abs/out.png [MODE]   (hats need BRAND_DIR=apps/web/public/brand; tools/compose-christmas.py builds the site's WebP files)\n"""
 import bpy,sys,math,random,numpy as np
 from mathutils import Vector,Matrix,Euler
-what,q=sys.argv[1],float(sys.argv[2]); rnd=random.Random(7); nr=np.random.default_rng(7)
+what,q=sys.argv[1],float(sys.argv[2]); MODE=sys.argv[5] if len(sys.argv)>5 else 'full'  # full | glow | glow0 | glow1 | shade | plain (last two: logo shadow passes)
+rnd=random.Random(7); nr=np.random.default_rng(7)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; col=sc.collection
 def mat(name,c,rough=.4,metal=0,emit=0,sheen=0,coat=0,sss=0):
     m=bpy.data.materials.new(name); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']
@@ -91,8 +92,10 @@ def cam(loc,tgt,ortho,w,h):
     c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.ortho_scale=ortho; o=bpy.data.objects.new('c',c); o.location=loc; o.rotation_euler=(Vector(tgt)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); col.objects.link(o); sc.camera=o; sc.render.resolution_x=int(w*q);sc.render.resolution_y=int(h*q)
 wd=bpy.data.worlds.new('w'); sc.world=wd; wd.use_nodes=True; bg=wd.node_tree.nodes['Background']; bg.inputs[0].default_value=(.8,.86,1,1); bg.inputs[1].default_value=.45
 
-if what=='hat':
-    c=[Vector(p) for p in[(0,0,0),(-.05,0,1.5),(.3,0,2.75),(1.75,-.1,2.05),(2.0,-.15,.95)]]
+# Hat fitted on a logo: canvas in logo pixels (x0,y0,x1,y1), brim centre, brim half-width, tilt (deg), logo file.
+FIT={'hat-mruk':((-50,-265,540,370),(170,44),156,-13,'mruk.png'),'hat-skywood':((-32,-88,120,83),(30,2),27,-14,'skywood.png')}
+if what in FIT:
+    c=[Vector(p) for p in[(0,0,0),(-.12,0,1.25),(.05,0,2.35),(1.75,-.1,2.3),(1.95,-.35,.75)]]
     def bz(t):
         p=c[:]
         while len(p)>1:p=[a.lerp(b,t) for a,b in zip(p,p[1:])]
@@ -102,7 +105,7 @@ if what=='hat':
         t=i/(N-1); p=bz(t); tg=(bz(min(t+.01,1))-bz(max(t-.01,0))).normalized(); b=Vector((0,1,0)); a=b.cross(tg).normalized()
         r=1.22*(1-t)**.85+.13
         for k in range(K):
-            w=2*math.pi*k/K; wr=1+.035*math.sin(3*w+9*t)*min(1,t*5)+.05*math.sin(15*t+2.0*math.cos(w))*min(1,t*4)*(1-t)+.02*math.sin(7*w-14*t)
+            w=2*math.pi*k/K; wr=1+.035*math.sin(3*w+9*t)*min(1,t*5)+.05*math.sin(15*t+2.0*math.cos(w))*min(1,t*4)*(1-t)+.02*math.sin(7*w-14*t)+.03*math.sin(26*t+3*math.sin(w+1))*min(1,t*3)
             V.append(p+(a*math.cos(w)+b*math.sin(w)*.9)*r*wr)
     for i in range(N-1):
         for k in range(K):F.append((i*K+k,i*K+(k+1)%K,(i+1)*K+(k+1)%K,(i+1)*K+k))
@@ -117,8 +120,26 @@ if what=='hat':
             u=2*math.pi*i/96;v=2*math.pi*k/24;V.append((math.cos(u)*(1.2+.23*math.cos(v)),.92*math.sin(u)*(1.2+.23*math.cos(v)),.3*math.sin(v)));F.append((i*24+k,((i+1)%96)*24+k,((i+1)%96)*24+(k+1)%24,i*24+(k+1)%24))
     add(obj('core',V,F,FUR))
     e=bz(1)+Vector((.02,0,-.22)); d=nr.normal(size=(45000,3)); d/=np.linalg.norm(d,axis=1,keepdims=True); add(sphere(FUR),Matrix.Translation(e)@Matrix.Scale(.27,4)); fur(np.array(e)+d*.26,d,.17,.0035)
-    area((-3,-5,5),(0,0,1),3,520); area((4,-4,2),(0,0,1),3,130,(1,.93,.85)); area((1,4,5),(0,0,1),2,350)
-    cam((.45,-10,1.75),(.45,0,1.12),4.5,900,780)
+    # velvet nap
+    nt=VEL.node_tree; no=nt.nodes.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=60; bu=nt.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=.18; bu.inputs['Distance'].default_value=.03
+    nt.links.new(no.outputs[0],bu.inputs['Height']); nt.links.new(bu.outputs[0],nt.nodes['Principled BSDF'].inputs['Normal'])
+    (x0,y0,x1,y1),(cx,cy_),hw,tilt,file=FIT[what]; k=1.45/hw  # logo px -> hat units; the logo plane cuts through the brim, so half the fur is in front of it and half behind
+    T=Matrix.Rotation(math.radians(tilt),4,'Y')@Matrix.Rotation(math.radians(13),4,'X')
+    hat=list(col.objects)
+    for o in hat:
+        o.matrix_world=T@o.matrix_world; o.visible_camera=MODE=='full'
+        if MODE=='plain': o.hide_render=True
+    im=bpy.data.images.load(__import__('os').path.join(__import__('os').environ['BRAND_DIR'],file)); W,Hh=im.size
+    X=lambda px:(px-cx)*k; Z=lambda py:-(py-cy_)*k
+    pl=bpy.data.meshes.new('logo'); pl.from_pydata([(X(0),0,Z(Hh)),(X(W),0,Z(Hh)),(X(W),0,Z(0)),(X(0),0,Z(0))],[],[(0,1,2,3)]); uv=pl.uv_layers.new()
+    for l,c_ in zip(uv.data,((0,0),(1,0),(1,1),(0,1))): l.uv=c_
+    lm=bpy.data.materials.new('logo'); lm.use_nodes=True; n=lm.node_tree; n.nodes.clear(); out=n.nodes.new('ShaderNodeOutputMaterial'); mx=n.nodes.new('ShaderNodeMixShader'); tr=n.nodes.new('ShaderNodeBsdfTransparent'); tx=n.nodes.new('ShaderNodeTexImage'); tx.image=im
+    sh=n.nodes.new('ShaderNodeHoldout' if MODE=='full' else 'ShaderNodeBsdfDiffuse'); n.links.new(tr.outputs[0],mx.inputs[1]); n.links.new(sh.outputs[0],mx.inputs[2]); n.links.new(mx.outputs[0],out.inputs[0])
+    if MODE=='full': n.links.new(tx.outputs['Alpha'],mx.inputs[0])
+    else: mx.inputs[0].default_value=1
+    pl.materials.append(lm); add(pl)
+    area((-3.2,-5,5.5),(0,0,.6),1.8,560); area((4,-5,1.5),(0,0,.8),3,120,(1,.93,.85)); area((1,4,5),(0,0,1),2,300)
+    cam((X((x0+x1)/2),-12,Z((y0+y1)/2)),(X((x0+x1)/2),0,Z((y0+y1)/2)),(x1-x0)*k,x1-x0,y1-y0)
 def gift(x,y,w,d,h,m,rm,rot=0,z=0):
     M=Matrix.Translation((x,y,z+h/2))@Matrix.Rotation(rot,4,'Z')
     def box(sx,sy,sz,mm,dz=0):
@@ -177,6 +198,33 @@ if what=='garland':
             z=sag(x)-dl; bauble(k,Vector((x+w,-.3,z)),r); add(tube([(x+w,-.3,z+r),(x+w,-.3,sag(x))],.008,GOLD,6))
     area((4-5,-7,6),(4,0,0),6,900);area((4+6,-6,2),(4,0,0),6,350,(1,.9,.8));area((4,5,6),(4,0,0),6,500)
     cam((L/2,-14,-.32),(L/2,0,-.32),L,1920,528)
+if what=='lights':
+    L=8.0; wire=mat('wire',(.012,.05,.022),.45); COL=[(.8,.004,.008),(1,.3,.012),(.0,.36,.05),(1,.5,.1)]
+    BM=[[mat(f'bulb{p}{i}',c_,.08,emit=.75,coat=1) for i,c_ in enumerate(COL)] for p in(0,1)]
+    for m,c_ in [(m,c_) for row in BM for m,c_ in zip(row,COL)]:  # hot filament core, saturated glass at the edge
+        t=m.node_tree; lw=t.nodes.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value=.35; rp=t.nodes.new('ShaderNodeValToRGB'); e=rp.color_ramp.elements
+        e[0].position=.0; e[0].color=(*[min(1.6,x*1.3+y) for x,y in zip(c_,(.45,.26,.07))],1); e[1].position=.42; e[1].color=(*c_,1); x=e.new(1); x.color=(*[v*.35 for v in c_],1)
+        t.links.new(lw.outputs['Facing'],rp.inputs[0]); t.links.new(rp.outputs[0],t.nodes['Principled BSDF'].inputs['Emission Color'])
+    y=lambda x:-.5*(.5-.5*math.cos(2*math.pi*x/4))
+    for ph in(0,math.pi): add(tube([(x,.03*math.sin(x*9+ph),y(x)+.022*math.cos(x*9+ph)) for x in np.linspace(-1,9,500)],.026,wire,8))
+    prof=[(0,0),(.055,.0),(.085,-.05),(.105,-.12),(.1,-.2),(.07,-.29),(.03,-.35),(0,-.37)]
+    def lathe(m):
+        V=[];F=[];K=32
+        for r_,z in prof: V+=[(r_*math.cos(2*math.pi*a/K),r_*math.sin(2*math.pi*a/K),z) for a in range(K)]
+        for i in range(len(prof)-1): F+=[(i*K+a,i*K+(a+1)%K,(i+1)*K+(a+1)%K,(i+1)*K+a) for a in range(K)]
+        return obj('c9',V,F,m)
+    ML=[[lathe(m) for m in row] for row in BM]; SO=tube([(0,0,.02),(0,0,-.11)],lambda t:.07,CAP,20)
+    n=16
+    for i in range(-2,n+2):
+        x=L*(i+.5)/n; j=i%n; M=Matrix.Translation((x,-.02,y(x)))@Matrix.Rotation(math.radians([-9,6,-3,10][j%4]),4,'Y')
+        add(SO,M); o=add(ML[j%2][(j*3+j//4)%4],M@Matrix.Translation((0,0,-.09))); o.modifiers.new('s','SUBSURF').render_levels=2
+    area((0,-7,6),(4,0,0),6,500);area((9,-6,2),(4,0,0),6,200,(1,.9,.8))
+    cam((L/2,-14,-.42),(L/2,0,-.42),L,1920,336)
+if MODE.startswith('glow'):  # only the lit bulbs, hidden where something is in front of them
+    for m in bpy.data.materials:
+        if m.name=='bulb' or (m.name.startswith('bulb') and MODE in('glow','glow'+m.name[4])): continue
+        m.node_tree.nodes.clear(); o=m.node_tree.nodes.new('ShaderNodeOutputMaterial'); h=m.node_tree.nodes.new('ShaderNodeHoldout'); m.node_tree.links.new(h.outputs[0],o.inputs[0])
 sc.render.engine='CYCLES'; cy=sc.cycles; cy.samples=int(sys.argv[3]); cy.use_adaptive_sampling=True; cy.adaptive_threshold=.03; cy.use_denoising=True; cy.max_bounces=6
 sc.render.film_transparent=True; sc.view_settings.view_transform='Standard'; sc.view_settings.exposure=.1
+if MODE in('shade','plain'): cy.max_bounces=0
 sc.render.image_settings.file_format='PNG'; sc.render.image_settings.color_mode='RGBA'; sc.render.filepath=sys.argv[4]; bpy.ops.render.render(write_still=True)

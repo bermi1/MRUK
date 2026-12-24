@@ -2,11 +2,14 @@
  * Christmas theme shared by both brands (.brand-root[data-season='christmas'], Admin › Settings).
  * Red, green and gold for both: Mr UK leads with red, Skywood with green. Renders: tools/render-christmas.py. Motion only when the visitor allows it.
  */
-[data-season='christmas'] { --xm-gold: #ecc77a; --xm-band: radial-gradient(60% 90% at 85% 40%, #c41e2c, rgba(196, 30, 44, 0) 70%), linear-gradient(180deg, #7d0d18, #a01320); --xm-lights: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 36'%3E%3Cpath d='M0 3Q80 34 160 3' fill='none' stroke='%23ecc77a' stroke-opacity='.55'/%3E%3Ccircle cx='20' cy='16' r='7' fill='%23f6dca3' opacity='.25'/%3E%3Ccircle cx='20' cy='16' r='3.4' fill='%23f6dca3'/%3E%3Ccircle cx='60' cy='26' r='7' fill='%23e2574c' opacity='.25'/%3E%3Ccircle cx='60' cy='26' r='3.4' fill='%23e2574c'/%3E%3Ccircle cx='100' cy='26' r='7' fill='%23f6dca3' opacity='.25'/%3E%3Ccircle cx='100' cy='26' r='3.4' fill='%23f6dca3'/%3E%3Ccircle cx='140' cy='16' r='7' fill='%237cc6a0' opacity='.25'/%3E%3Ccircle cx='140' cy='16' r='3.4' fill='%237cc6a0'/%3E%3C/svg%3E"); }
+[data-season='christmas'] { --xm-gold: #ecc77a; --xm-band: radial-gradient(60% 90% at 85% 40%, #c41e2c, rgba(196, 30, 44, 0) 70%), linear-gradient(180deg, #7d0d18, #a01320); }
 [data-brand='skywood'][data-season='christmas'] { --xm-band: radial-gradient(60% 90% at 85% 40%, #1c6b45, rgba(28, 107, 69, 0) 70%), linear-gradient(180deg, #0c3322, #124a31); }
 
-.xm-gifts { position: relative; margin-top: 48px; padding: 76px 0 56px; background: var(--xm-band); color: #fff; }
-.xm-lights { position: absolute; inset: 0 0 auto; height: 36px; background: var(--xm-lights) 0 0 / 160px 36px repeat-x; }
+.xm-gifts { position: relative; isolation: isolate; margin-top: 48px; padding: 112px 0 56px; background: var(--xm-band); color: #fff; }
+/* Rendered bulb string; two glow layers take turns so alternate bulbs twinkle. */
+.xm-lights { position: absolute; z-index: 1; inset: -10px 0 auto; height: 100px; background: url('/img/season/lights.webp') 50% 0 / 640px auto repeat-x; pointer-events: none; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.xm-lights::before, .xm-lights::after { content: ''; position: absolute; inset: 0; z-index: -1; background: url('/img/season/lights-glow0.webp') 50% 0 / 640px auto repeat-x; opacity: 0.8; }
+.xm-lights::after { background-image: url('/img/season/lights-glow1.webp'); }
 .xm-kicker { margin: 0 0 8px; font-size: 13px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--xm-gold); }
 .xm-gifts h2 { margin: 0 0 28px; font-size: 40px; line-height: 1.15; font-weight: 300; letter-spacing: -0.02em; text-wrap: balance; color: #fff; }
 [data-brand='mruk'] .xm-gifts h2 { font-family: var(--mu-display); }
@@ -18,7 +21,7 @@
 .xm-gift-art img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 8%; object-fit: contain; }
 .xm-gift-t { font-size: 18px; font-weight: 500; }
 .xm-gift:hover .xm-gift-t { color: var(--xm-gold); }
-.xm-gift-s { font-size: 13.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.78); }
+.xm-gift-s { font-size: 14.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.88); }
 .xm-budgets { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 32px; font-size: 14px; }
 .xm-budgets > span { margin-right: 8px; color: var(--xm-gold); }
 .xm-budgets a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(236, 199, 122, 0.6); }
@@ -30,18 +33,33 @@
 .xm-snow i { position: absolute; inset: -400px 0 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Ccircle cx='130' cy='165' r='1.3' fill='white' opacity='0.68'/%3E%3Ccircle cx='89' cy='56' r='1.3' fill='white' opacity='0.68'/%3E%3Ccircle cx='158' cy='40' r='1.5' fill='white' opacity='0.74'/%3E%3Ccircle cx='151' cy='98' r='2.2' fill='white' opacity='0.62'/%3E%3Ccircle cx='23' cy='338' r='2.2' fill='white' opacity='0.86'/%3E%3Ccircle cx='109' cy='94' r='1.6' fill='white' opacity='0.78'/%3E%3Ccircle cx='384' cy='200' r='1.3' fill='white' opacity='0.77'/%3E%3Ccircle cx='353' cy='208' r='1.8' fill='white' opacity='0.58'/%3E%3Ccircle cx='252' cy='153' r='1.3' fill='white' opacity='0.92'/%3E%3Ccircle cx='290' cy='163' r='1.2' fill='white' opacity='0.63'/%3E%3Ccircle cx='370' cy='169' r='2.2' fill='white' opacity='0.73'/%3E%3Ccircle cx='221' cy='226' r='1.9' fill='white' opacity='0.69'/%3E%3Ccircle cx='92' cy='129' r='1.6' fill='white' opacity='0.87'/%3E%3Ccircle cx='32' cy='51' r='1.3' fill='white' opacity='0.78'/%3E%3Ccircle cx='153' cy='275' r='1.8' fill='white' opacity='0.71'/%3E%3Ccircle cx='185' cy='84' r='2.4' fill='white' opacity='0.59'/%3E%3C/svg%3E") 0 0 / 400px 400px; opacity: 0.75; }
 .xm-snow i + i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Ccircle cx='221' cy='113' r='3.1' fill='white' opacity='0.70'/%3E%3Ccircle cx='104' cy='192' r='2.8' fill='white' opacity='0.76'/%3E%3Ccircle cx='334' cy='295' r='2.5' fill='white' opacity='0.65'/%3E%3Ccircle cx='41' cy='372' r='2.5' fill='white' opacity='0.84'/%3E%3Ccircle cx='325' cy='131' r='2.4' fill='white' opacity='0.92'/%3E%3Ccircle cx='158' cy='245' r='2.2' fill='white' opacity='0.66'/%3E%3Ccircle cx='52' cy='156' r='3.2' fill='white' opacity='0.93'/%3E%3Ccircle cx='19' cy='175' r='2.6' fill='white' opacity='0.93'/%3E%3Ccircle cx='343' cy='220' r='3.4' fill='white' opacity='0.89'/%3E%3C/svg%3E"); background-size: 560px 560px; inset: -560px 0 0; opacity: 0.6; }
 @media (prefers-reduced-motion: no-preference) {
+  .xm-lights::before { animation: xmGlow 2.8s ease-in-out infinite alternate; }
+  .xm-lights::after { animation: xmGlow 2.8s ease-in-out -2.8s infinite alternate; }
+  .xm-garland::after, .xm-tree::after { animation: xmGlow 3.6s ease-in-out infinite alternate; }
   .xm-snow i { animation: xmSnow 26s linear infinite; }
   .xm-snow i + i { animation: xmSnow2 24s linear infinite; }
 }
+@keyframes xmGlow { from { opacity: 0.3; } to { opacity: 1; } }
 @keyframes xmSnow { to { transform: translateY(400px); } }
 @keyframes xmSnow2 { to { transform: translateY(560px); } }
 
-/* Santa hat on the logo's top-left corner. */
-[data-season='christmas'] .mu-logo, [data-season='christmas'] .sw-logo, [data-season='christmas'] .appbar-logo { position: relative; }
-.season-mark { position: absolute; z-index: 1; left: -15px; top: -19px; width: 46px; height: 37px; background: url('/img/season/hat.webp') center / contain no-repeat; transform: rotate(-16deg); pointer-events: none; }
-.sw-logo .season-mark { left: -17px; top: -21px; width: 40px; height: 32px; }
-.appbar-mruk .season-mark { left: -12px; top: 0; width: 30px; height: 26px; }
-.appbar-skywood .season-mark { left: -15px; top: 0; width: 30px; height: 26px; }
+/* The logo wears a rendered hat: fur in front of and behind the mark, contact shadow on it.
+   --u is one logo pixel at the header's logo height; the canvas matches tools/render-christmas.py (FIT). */
+[data-season='christmas'] :is(.mu-logo, .sw-logo, .appbar-logo) { position: relative; }
+.season-mark { position: absolute; z-index: 1; top: 50%; left: 50%; pointer-events: none; background: center / 100% 100% no-repeat; }
+[data-brand='mruk'] .season-mark { --u: calc(var(--logo-h) / 370); width: calc(590 * var(--u)); height: calc(635 * var(--u)); margin: calc(-450 * var(--u)) 0 0 calc(-320 * var(--u)); background-image: url('/img/season/hat-mruk.webp'); transform-origin: 54% 71%; }
+[data-brand='skywood'] .season-mark { --u: calc(var(--logo-h) / 83); width: calc(152 * var(--u)); height: calc(171 * var(--u)); margin: calc(-129.5 * var(--u)) 0 0 calc(-176.5 * var(--u)); background-image: url('/img/season/hat-skywood.webp'); transform-origin: 116% 76%; }
+[data-season='christmas'] .mu-logo { --logo-h: 52px; top: 12px; }
+[data-season='christmas'] .mu-logo img { height: 52px; }
+[data-season='christmas'] .sw-logo { --logo-h: 36px; top: 11px; }
+[data-season='christmas'] .sw-logo img { height: 36px; }
+[data-season='christmas'] .appbar-logo { --logo-h: 31px; top: 11px; }
+[data-season='christmas'] .appbar-skywood .appbar-logo { --logo-h: 28px; top: 10px; }
+[data-season='christmas'] .appbar-logo img { height: var(--logo-h) !important; }
+[data-season='christmas'] .mu-main { position: relative; z-index: 2; }
+.season-mark { transition: transform 0.3s ease; }
+.mu-hdr.is-scrolled .season-mark { transform: scale(0.86); }
+.sw-hdr.is-scrolled .season-mark { transform: scale(0.88); transition: transform 0.6s var(--sw-slow); }
 
 /* Top bars, candy-cane stripe and main buttons. */
 [data-season='christmas'] { --xm-candy: repeating-linear-gradient(115deg, #c41e2c 0 12px, #fff 12px 20px, #14693f 20px 32px, #fff 32px 40px); }
@@ -56,27 +74,39 @@
 
 [data-brand='skywood'][data-season='christmas'] :is(.sw-call, .sw-lang) { top: 6px; height: 34px; transform: none; display: flex; align-items: center; }
 
+[data-brand='mruk'][data-season='christmas'] .mu-ann-dot { background: #f6dca3; box-shadow: 0 0 0 4px rgba(246, 220, 163, 0.28); }
+[data-brand='mruk'][data-season='christmas'] .mu-cart :is(.mu-count, .mu-cart-n, [data-testid='cart-count']) { background: #fff; color: #14693f; }
+[data-brand='mruk'][data-season='christmas'] .mv7-trust { background: #fdf3e7; }
+/* Film copy stays readable over any frame. */
+@media (min-width: 768px) { [data-brand='mruk'][data-season='christmas'] .mv-films .mu-film-shade { background: linear-gradient(90deg, rgba(8, 8, 28, 0.82), rgba(8, 8, 28, 0.6) 26%, rgba(8, 8, 28, 0) 54%), linear-gradient(0deg, rgba(8, 8, 28, 0.45), rgba(8, 8, 28, 0) 45%); } }
+
 /* Garland along the top of the hero film (tiles seamlessly). */
 .xm-garland { position: absolute; z-index: 3; inset: -14px 0 auto; height: 134px; background: url('/img/season/garland.webp') 50% 0 / 640px auto repeat-x; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.35)); pointer-events: none; }
 @media (min-width: 768px) { [data-brand='skywood'] .xm-garland { top: 116px; height: 88px; background-position-x: calc(50% + 105px); background-size: 420px auto; } }
 
+.xm-garland::after { content: ''; position: absolute; inset: 0; background-image: url('/img/season/garland-glow.webp'); background-position: inherit; background-size: inherit; background-repeat: repeat-x; }
+
 /* Tree standing in the gift band. */
 .xm-gifts > .wrap { position: relative; padding-right: 400px; }
-.xm-tree { position: absolute; right: 24px; bottom: -34px; width: 350px; height: auto; filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.4)); }
+.xm-tree { position: absolute; right: 24px; bottom: -34px; width: 350px; }
+.xm-tree img { display: block; width: 100%; height: auto; }
+.xm-tree::before { content: ''; position: absolute; z-index: -1; inset: auto 0 -10px; height: 34px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent); }
+.xm-tree::after { content: ''; position: absolute; inset: 0; background: url('/img/season/tree-glow.webp') center / 100% 100% no-repeat; }
 @media (max-width: 1100px) { .xm-gifts > .wrap { padding-right: 250px; } .xm-tree { width: 220px; } .xm-grid { grid-template-columns: 1fr 1fr; } }
 
 @media (max-width: 767px) {
-  .xm-gifts { margin-top: 28px; padding: 60px 0 36px; }
+  .xm-lights { height: 70px; background-size: 420px auto; }
+  .xm-lights::before, .xm-lights::after { background-size: 420px auto; }
+  .xm-gifts { margin-top: 28px; padding: 84px 0 36px; }
   .xm-gifts h2 { font-size: 28px; margin-bottom: 20px; }
   .xm-grid { grid-template-columns: 1fr 1fr; gap: 20px 12px; }
   .xm-gift-t { font-size: 15.5px; }
   .xm-snow { height: 56vw; }
   .xm-garland { inset: -8px 0 auto !important; height: 56px; background-size: 250px auto; background-position-x: 50%; }
-  [data-season='christmas'] .appbar-logo img { transform: translateY(5px); }
   [data-season='christmas'] .sw-foot::before { margin-top: -48px; margin-bottom: 42px; }
   .xm-gifts > .wrap { padding-right: 16px; }
-  .xm-tree { top: -26px; right: 8px; bottom: auto; width: 128px; }
-  .xm-kicker, .xm-gifts h2 { max-width: calc(100% - 136px); }
-  .xm-gifts h2 { min-height: 100px; }
+  .xm-tree { top: -26px; right: 8px; bottom: auto; width: 108px; }
+  .xm-kicker, .xm-gifts h2 { max-width: calc(100% - 116px); }
+  .xm-gifts h2 { min-height: 96px; }
 }
 @media print { .xm-snow, .xm-lights, .xm-garland, .xm-tree { display: none; } }

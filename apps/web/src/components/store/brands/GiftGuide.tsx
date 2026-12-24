@@ -45,7 +45,9 @@ export function GiftGuide({ brand, gifts, products, t }: { brand: 'mruk' | 'skyw
     <section className="xm-gifts" aria-labelledby="xm-gifts-t" data-testid="gift-guide">
       <span className="xm-lights" aria-hidden="true" />
       <div className="wrap">
-        <img src="/img/season/tree.webp" alt="" className="xm-tree" width={640} height={853} loading="lazy" decoding="async" />
+        <span className="xm-tree" aria-hidden="true">
+          <img src="/img/season/tree.webp" alt="" width={640} height={853} loading="lazy" decoding="async" />
+        </span>
         <p className="xm-kicker">{t('xmGreeting')}</p>
         <h2 id="xm-gifts-t">{t('xmGiftsTitle')}</h2>
         <div className="xm-grid" style={{ ['--n' as string]: gifts.length }}>
