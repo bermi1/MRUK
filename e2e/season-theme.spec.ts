@@ -93,3 +93,11 @@ test('Skywood has its own Christmas switch (hat, garland and gift guide), and bo
     await ctx.close();
   }
 });
+
+test('Christmas songs are served on the single-brand domains (not rewritten to a store page)', async ({ request }) => {
+  for (const song of ['jingle-bells', 'we-wish-you']) {
+    const res = await request.get(`/audio/${song}.mp3`, { headers: { host: 'shop.skywood.co.tz' } });
+    expect(res.status()).toBe(200);
+    expect(res.headers()['content-type']).toContain('audio/mpeg');
+  }
+});
