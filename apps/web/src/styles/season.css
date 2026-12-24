@@ -107,4 +107,14 @@
   .xm-kicker, .xm-gifts h2 { max-width: calc(100% - 116px); }
   .xm-gifts h2 { min-height: 96px; }
 }
-@media print { .xm-snow, .xm-lights, .xm-garland, .xm-tree { display: none; } }
+/* Music button: above the contact button on desktop, bottom left above the tab bar on phones; under trays and dialogs. */
+.xm-music { position: fixed; z-index: 40; right: 28px; bottom: 100px; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px 0 14px; border: 1px solid var(--xm-gold); border-radius: 999px; background: #12164a; color: #fff; font-size: 14px; font-weight: 500; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22); cursor: pointer; }
+[data-brand='skywood'] .xm-music { background: #241c13; }
+.xm-music svg { color: var(--xm-gold); }
+.xm-music:hover, .xm-music.is-on { background: var(--xm-gold); color: var(--xm-on-gold); }
+.xm-music:hover svg, .xm-music.is-on svg { color: inherit; }
+.xm-music:focus-visible { outline: 3px solid var(--xm-gold); outline-offset: 3px; }
+html[data-pdp-sticky] .xm-music { bottom: 176px; }
+@media (max-width: 767px) { .xm-music { right: auto; left: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); padding: 0; width: 44px; justify-content: center; } .xm-music span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } html[data-pdp-sticky] .xm-music { bottom: calc(150px + env(safe-area-inset-bottom)); } }
+
+@media print { .xm-music, .xm-snow, .xm-lights, .xm-garland, .xm-tree { display: none; } }

@@ -44,7 +44,7 @@ const config: NextConfig = {
       { source: '/((?!azania).*)', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
       // Static media in public/: a month without revalidation round trips (slow 3G), then served stale while the
       // browser refreshes in the background. Not 'immutable': names are not fingerprinted (a replaced film keeps its name).
-      ...['/img/:path*', '/video/:path*', '/brand/:path*'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=31536000' }] })),
+      ...['/img/:path*', '/video/:path*', '/audio/:path*', '/brand/:path*'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=31536000' }] })),
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }, { key: 'Service-Worker-Allowed', value: '/' }] },
     ];
   },

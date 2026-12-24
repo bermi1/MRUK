@@ -72,6 +72,18 @@ test('Skywood has its own Christmas switch (hat, garland and gift guide), and bo
     await expect(store.locator('.sw-logo').getByTestId('season-mark')).toBeVisible();
     await expect(store.getByTestId('season-garland')).toBeVisible();
     await expect(store.getByTestId('gift-guide').locator('.xm-gift')).toHaveCount(4);
+    // Christmas music: silent until tapped, then plays and stops.
+    const music = store.getByTestId('season-music');
+    const time = () => store.locator('audio').evaluate((x: HTMLAudioElement) => (x.paused ? 0 : x.currentTime));
+    expect(await time()).toBe(0);
+    await expect(music).toHaveText('Christmas music');
+    await music.click();
+    await expect.poll(time).toBeGreaterThan(0.2);
+    await store.locator('audio').evaluate((x: HTMLAudioElement) => { x.currentTime = x.duration - 0.3; });
+    await expect.poll(() => store.locator('audio').evaluate((x: HTMLAudioElement) => (x.paused ? '' : x.currentSrc))).toContain('we-wish-you');
+    await music.click();
+    await expect(music).toHaveText('Christmas music');
+    expect(await time()).toBe(0);
     for (const b of ['mruk', 'skywood']) {
       await store.goto(`/${b}/support`);
       for (const scope of ['#main', 'footer']) await expect(store.locator(`${scope} a[href="tel:+255741737373"]`)).toBeVisible();

@@ -19,6 +19,7 @@ import '@/styles/skywood.css';
 import '@/styles/season.css';
 import { MessagesProvider } from '@/components/store/Messages';
 import { CompareTray, type TrayItem } from '@/components/store/CompareTray';
+import { SeasonMusic } from '@/components/store/SeasonMusic';
 import { ToastProvider } from '@/components/store/Toast';
 import { waLink } from '@/lib/format';
 import { themeVars } from '@/lib/theme';
@@ -176,6 +177,7 @@ export default async function BrandLayout({ children, params }: { children: Reac
           qrSvg={igQr}
           labels={{ open: t('contactOpen'), close: t('close'), title: t('contactTitle'), sub: t('contactSub'), chat: t('chatWhatsApp'), follow: t('followInstagram'), scan: t('scanToFollow'), openIg: t('openInstagram') }}
         />
+        {season === 'christmas' && <SeasonMusic play={t('xmMusicPlay')} stop={t('xmMusicStop')} />}
         <CompareTray brand={key} items={cmpItems} max={COMPARE_MAX} />
         <CookieConsent
           policyHref="/privacy"
