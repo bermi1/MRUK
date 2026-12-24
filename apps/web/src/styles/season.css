@@ -10,6 +10,10 @@
 .xm-lights { position: absolute; z-index: 1; inset: 0 0 auto; height: 193px; background: url('/img/season/lights.webp') 50% 0 / 800px auto repeat-x; pointer-events: none; }
 .xm-lights::before, .xm-lights::after { content: ''; position: absolute; inset: 0; z-index: -1; background: url('/img/season/lights-glow0.webp') 50% 0 / 800px auto repeat-x; opacity: 0.9; }
 .xm-lights::after { background-image: url('/img/season/lights-glow1.webp'); }
+/* Skywood: draped twisted cord with beaded stars and crackle-glass balls. */
+[data-brand='skywood'] .xm-lights { height: 214px; background-image: url('/img/season/drape.webp'); }
+[data-brand='skywood'] .xm-lights::before { background-image: url('/img/season/drape-glow0.webp'); }
+[data-brand='skywood'] .xm-lights::after { background-image: url('/img/season/drape-glow1.webp'); }
 .xm-kicker { margin: 0 0 8px; font-size: 13px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--xm-gold); }
 .xm-gifts h2 { margin: 0 0 28px; font-size: 40px; line-height: 1.15; font-weight: 300; letter-spacing: -0.02em; text-wrap: balance; color: #fff; }
 [data-brand='mruk'] .xm-gifts h2 { font-family: var(--mu-display); }
@@ -90,6 +94,7 @@
 @media (max-width: 767px) {
   .xm-lights { height: 121px; background-size: 500px auto; }
   .xm-lights::before, .xm-lights::after { background-size: 500px auto; }
+  [data-brand='skywood'] .xm-lights { height: 134px; }
   .xm-gifts { margin-top: 28px; padding: 146px 0 36px; }
   .xm-gifts h2 { font-size: 28px; margin-bottom: 20px; }
   .xm-grid { grid-template-columns: 1fr 1fr; gap: 20px 12px; }

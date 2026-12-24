@@ -244,6 +244,40 @@ if what=='lights':  # LED window curtain: rod, beaded strings, neon tree / reind
             for q_ in Q[::(2 if len(Q)<50 and k=='star' else 4 if k=='tree' and len(Q)>40 else 7)]: add(ball[p],Matrix.Translation(q_+Vector((0,-.005,0)))@Matrix.Scale(.021,4))
     area((0,-7,6),(4,0,0),6,420);area((9,-6,2),(4,0,0),6,200,(1,.9,.8))
     cam((L/2,-14,-.86),(L/2,0,-.86),L,1920,480)
+if what=='drape':  # Skywood string lights: two swags of twisted clear cord with beaded stars and crackle-glass balls (tiles every 8 units)
+    L=8.0; CORD=mat('cord',(.80,.66,.44),.18,.35,coat=1); CLR=mat('clrcap',(.85,.70,.45),.15,.2,coat=1); WR=mat('hook',(.75,.6,.4),.25,1); SET=[]
+    for p in(0,1):
+        sh=mat(f'bulb{p}s',(1,.36,.04),.12,emit=.42,coat=1); sh.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value=.42
+        SET.append((sh,mat(f'bulb{p}d',(1,.60,.17),.25,emit=.85),mat(f'bulb{p}h',(1,.90,.58),.4,emit=1.5),mat(f'bulb{p}m',(1,.66,.2),.4,emit=1)))
+    def star3(m):
+        P=[Vector((math.sin(k*math.pi/5)*(1 if k%2==0 else .47),0,math.cos(k*math.pi/5)*(1 if k%2==0 else .47))) for k in range(10)]
+        me=bpy.data.meshes.new('star3'); me.from_pydata([tuple(v) for v in P]+[(0,-.3,0),(0,.3,0)],[],[(i,(i+1)%10,10) for i in range(10)]+[((i+1)%10,i,11) for i in range(10)]); me.materials.append(m); return me,P
+    ico=bpy.data.meshes.new('ico'); import bmesh; bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=2,radius=1); jit=random.Random(3)
+    for v in bm.verts: v.co=(v.co+Vector([jit.uniform(-.16,.16) for _ in range(3)])).normalized()
+    ED=[(e.verts[0].co.copy(),e.verts[1].co.copy()) for e in bm.edges]; bm.free()
+    ST=[star3(a[0]) for a in SET]; BS=[[sphere(m,20) for m in a] for a in SET]; cap=sphere(CLR,20)
+    def zof(sag,x): u=((x%L)-L/2)/(L/2); return -.07-sag*(1-u*u)
+    def cord(sag,y):
+        for ph in(0,2*math.pi/3,4*math.pi/3): add(tube([(x,y+.03*math.cos(x*math.pi*5+ph),zof(sag,x)+.03*math.sin(x*math.pi*5+ph)) for x in np.linspace(-1,9,1100)],.021,CORD,8))
+    def lamp(x,sag,y,kind,p,tilt):
+        z=zof(sag,x); shell,dot,hot,mid=BS[p]; add(tube([(x,y,z),(x,y,z-.13)],.009,WR,6))
+        M=Matrix.Translation((x,y,z-.12))@Matrix.Rotation(tilt,4,'Y')
+        add(cap,M@Matrix.Translation((0,0,-.05))@Matrix.Diagonal((.055,.055,.075,1)))
+        if kind=='ball':
+            r_=.185; C=M@Matrix.Translation((0,0,-.10-r_)); add(shell,C@Matrix.Scale(r_,4))
+            for a,b in ED:
+                if (a+b).y<.25: add(tube([C@(a*r_*1.005),C@(b*r_*1.005)],.0042,SET[p][1],5))
+        else:
+            r_=.27; C=M@Matrix.Translation((0,0,-.06-r_)); me,P=ST[p]; add(me,C@Matrix.Scale(r_,4))
+            for ring,n in((1,5),(.76,4),(.52,3)):
+                for i in range(10):
+                    for t in range(n): v=P[i].lerp(P[(i+1)%10],t/n)*ring; v.y=-.3*(1-ring)-.03; add(dot,C@Matrix.Translation(v*r_)@Matrix.Scale(.0115 if ring==1 else .009,4))
+        add(mid,C@Matrix.Translation((0,-.055,.01))@Matrix.Diagonal((.062,.05,.085,1))); add(hot,C@Matrix.Translation((0,-.11,.01))@Matrix.Diagonal((.04,.03,.06,1)))
+    cord(1.32,.1); cord(.46,-.12)
+    for i in range(-1,9): lamp(i+.5,.46,-.12,'star' if i%2 else 'ball',(i//2)%2,[.1,-.12,.06,-.08][i%4])
+    for i in range(1,8): lamp(i,1.32,.1,'star' if i%2 else 'ball',(i//2+1)%2,[-.08,.12,-.1,.07][i%4])
+    area((0,-7,6),(4,0,0),6,500);area((9,-6,2),(4,0,0),6,260,(1,.88,.7))
+    cam((L/2,-14,-1.06),(L/2,0,-1.06),L,1920,528)
 if MODE.startswith('glow'):  # only the lit bulbs, hidden where something is in front of them
     for m in bpy.data.materials:
         if m.name=='bulb' or (m.name[:5] in('bulb0','bulb1') and MODE in('glow','glow'+m.name[4])): continue
