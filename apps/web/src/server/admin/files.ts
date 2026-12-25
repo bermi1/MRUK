@@ -81,7 +81,7 @@ export interface AdapterStatus {
 export function adapterStatus(): AdapterStatus[] {
   return [
     { key: 'azania', name: 'Azania Bank API', desc: 'Pay Later loans (account, SMS code, limit, 1-3 months), account payments, mini app SSO', mode: env.AZANIA_ADAPTER },
-    { key: 'sms', name: 'SMS gateway', desc: 'OTP codes, order and ticket messages, bulk SMS campaigns', mode: env.SMS_ADAPTER === 'mock' ? 'mock' : 'stub' },
+    { key: 'sms', name: 'SMS gateway', desc: 'OTP codes, order and ticket messages, bulk SMS campaigns', mode: env.SMS_ADAPTER === 'mock' ? 'mock' : env.SMS_API_KEY ? 'live' : 'stub' },
     { key: 'whatsapp', name: 'WhatsApp Business', desc: 'Support chat and alerts', mode: env.WHATSAPP_ADAPTER },
     { key: 'storage', name: 'Object storage', desc: 'Product photos, contracts, invoices, ticket photos', mode: env.STORAGE_ADAPTER === 'local' ? 'local' : 'live' },
     { key: 'ai', name: 'AI assistant', desc: 'Compare verdicts and support answers from catalogue data', mode: env.AI_ADAPTER === 'anthropic' && env.ANTHROPIC_API_KEY ? 'live' : 'mock' },

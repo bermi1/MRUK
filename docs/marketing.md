@@ -29,8 +29,9 @@ Existing databases get the new permissions on the Store manager role at the next
 
 - **Sign-up** (`subscribeAction`): name optional, Tanzanian mobile (normalised to `+255…`) and/or email, `consent` must be `true`, rate limited (`limit('subscribe', 5/hour per phone or email, 15/hour per IP)`), honeypot field `website` (if filled, the request is silently accepted and dropped). One row per brand + phone and per brand + email; signing up again re-subscribes and refreshes `consentAt`. The sign-up is linked to a customer account by phone or the signed-in session.
 - **Every campaign message** starts with the brand name and ends with `Reply STOP to opt out or visit <unsubscribe link>` (email: an unsubscribe footer). The link is per recipient and HMAC-signed (`SESSION_SECRET`); the page asks for a click (a POST), so SMS link previewers cannot unsubscribe people.
+- **Greeting only** (SMS, staff tick it per campaign): sent exactly as written, without the brand prefix or opt-out line, so a short greeting stays one SMS. The text must name the shop and cannot carry a promo code. Opted-out numbers are still excluded. Never use it for offers.
 - **Unsubscribing** writes suppression rows (`Subscriber.unsubscribedAt`) for the person's phone and email for that brand only. Every audience resolution excludes suppressed addresses on all channels. Staff can unsubscribe a person from the Subscribers list (audited).
-- **Inbound STOP**: `unsubscribePhone(brand, phone)` in `server/marketing.ts` is ready for the live SMS gateway's inbound webhook (not wired: the SMS adapter is a mock).
+- **Inbound STOP**: `unsubscribePhone(brand, phone)` in `server/marketing.ts` is ready for the live SMS gateway's inbound webhook (not wired: Textify's documentation describes no inbound-reply webhook).
 - **Account deletion** deletes the person's sign-ups (all brands) and loyalty ledger; **data export** includes both.
 
 ## Audiences
@@ -63,6 +64,8 @@ Campaign builder › step 1 Audience › **Upload numbers** (SMS channel only), 
 - Per-recipient status (queued / sent / failed, masked numbers) and totals on the campaign page.
 - Sender ID: Mr UK = `MRUK`, Skywood = `Skywood` (`SMS_SENDER_ID` per Vercel project; see docs/integrations/SMS.md).
 - RBAC: `marketing.write` to upload, test-send or send. Audit (counts only, no numbers or file names): `sms_list.upload`, `sms_list.attest`, `campaign.test_send`, `campaign.create/schedule/send`. Rate limits per staff: 30 uploads/hour, 10 test sends/hour, 10 launches/hour, 120 "keep sending" batches/hour.
+- **Christmas greeting**: `/admin/marketing/new?b=mruk&t=christmas` (or `b=skywood`) opens the builder with the approved text; staff add the numbers, tick consent and send.
+- SMS go out in one Textify request per 50 people. If Textify refuses (key, sender name, balance) or does not answer, the campaign stops and returns to draft; **Send now** continues and skips everyone already messaged.
 - Provider: until Textify is connected the admin says **"SMS provider not connected — messages are not being delivered"**.
 
 ## Scheduled campaigns (cron)

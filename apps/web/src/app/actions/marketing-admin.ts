@@ -8,12 +8,12 @@ import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { prisma, type Prisma } from '@bt/db';
-import { BULK_SMS_LIMITS, buildList, csvRows, describeAudience, detectColumns, describeWindow, inSendWindow, LOYALTY_TIERS, nextWindowStart, normaliseEmail, normalizeTzPhone, parseCsv, parsePasted, usesCode, type Audience, type InvalidRow } from '@bt/core';
+import { BULK_SMS_LIMITS, buildList, csvRows, describeAudience, detectColumns, exactProblem, describeWindow, inSendWindow, LOYALTY_TIERS, nextWindowStart, normaliseEmail, normalizeTzPhone, parseCsv, parsePasted, usesCode, type Audience, type InvalidRow } from '@bt/core';
 import type { ActionResult } from '@/lib/types';
 import { AuthError, requireStaff, type StaffContext } from '@/server/auth';
 import { audit } from '@/server/audit';
 import { adjustPoints } from '@/server/loyalty';
-import { CampaignError, resolveAudience, sendCampaign, testSend, unsubscribeSubscriber, usableCode } from '@/server/marketing';
+import { BRAND_NAMES, CampaignError, resolveAudience, sendCampaign, testSend, unsubscribeSubscriber, usableCode } from '@/server/marketing';
 import { limit, RateLimitError } from '@/server/ratelimit';
 import { createList, sendWindow, suppressedPhones } from '@/server/sms-lists';
 
@@ -29,7 +29,7 @@ function fail(e: unknown): { ok: false; error: string; field?: string } {
   }
   if (e && typeof e === 'object' && 'code' in e && (e as { code?: string }).code === 'P2002') return { ok: false, error: 'That value is already in use' };
   console.error('[marketing action]', e instanceof Error ? e.message : 'unknown error');
-  return { ok: false, error: e instanceof Error && e.message.length < 200 ? e.message : 'Something went wrong. Please try again.' };
+  return { ok: false, error: e instanceof Error && e.message.length < 400 ? e.message : 'Something went wrong. Please try again.' };
 }
 
 async function run<T = Msg>(perm: string, fn: (ctx: StaffContext) => Promise<T>): Promise<ActionResult<T>> {
@@ -56,6 +56,7 @@ const audienceZ = z.object({
   type: z.enum(['subscribers', 'customers', 'all', 'upload']),
   /** Uploaded list (type "upload"); count/source are filled in on the server. */
   list: z.object({ id: idZ }).strip().optional(),
+  exact: z.boolean().optional(),
   filters: z
     .object({
       boughtCategory: z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(/^[a-z0-9-]{1,40}$/, 'Choose a category').optional()),
@@ -120,7 +121,7 @@ async function attachList(ctx: StaffContext, p: z.infer<typeof campaignZ>): Prom
   if (!l || l.purgedAt || l.brandKey !== p.brand) throw new Error('This list has expired or is for another brand. Upload the numbers again.');
   if (l.campaignId) throw new Error('This list is already used by another campaign. Upload the numbers again.');
   if (!l.count) throw new Error('The list has no numbers that can receive SMS');
-  return { type: 'upload', filters: {}, list: { id: l.id, count: l.count, source: l.source === 'csv' ? 'csv' : 'paste' } };
+  return { type: 'upload', filters: {}, list: { id: l.id, count: l.count, source: l.source === 'csv' ? 'csv' : 'paste' }, ...(p.audience.exact ? { exact: true } : {}) };
 }
 
 export async function saveCampaignAction(input: unknown): Promise<ActionResult<Msg & { id?: string }>> {
@@ -138,6 +139,10 @@ export async function saveCampaignAction(input: unknown): Promise<ActionResult<M
       code = dc.code;
     } else if (code && !(await usableCode(p.brand, code))) throw new Error(`Promo code ${code} is paused, expired or for another brand`);
     if (usesCode(p.message) && !code) throw new Error('The message uses {code}: choose or create a promo code');
+    if (p.audience.exact) {
+      const problem = exactProblem(p.channel, BRAND_NAMES[p.brand], p.message, !!code);
+      if (problem) throw new Error(problem);
+    }
     const upload = p.audience.type === 'upload';
     const audience = upload ? await attachList(ctx, p) : (p.audience as Audience);
     let scheduledAt: Date | null = null;
@@ -181,7 +186,15 @@ export async function saveCampaignAction(input: unknown): Promise<ActionResult<M
       return { message: `Outside sending hours (${describeWindow(sendWindow)}): scheduled for ${scheduledAt!.toLocaleString('en-GB', { timeZone: 'Africa/Dar_es_Salaam', dateStyle: 'medium', timeStyle: 'short' })}`, id: c.id };
     }
     if (p.mode === 'send') {
-      const r = await sendCampaign(c.id);
+      let r: Awaited<ReturnType<typeof sendCampaign>>;
+      try {
+        r = await sendCampaign(c.id);
+      } catch (e) {
+        // The campaign and its list are saved: open it so staff can fix the problem and press Send now.
+        if (!(e instanceof CampaignError)) throw e;
+        revalidateMarketing();
+        return { message: `Not finished. ${e.message}`, id: c.id };
+      }
       await audit(ctx.email, 'campaign.send', 'Campaign', c.id, { ...r.stats, done: r.done });
       revalidateMarketing();
       return { message: r.done ? `Sent to ${r.stats.sent} of ${r.stats.targeted} recipients${r.stats.failed ? ` (${r.stats.failed} failed)` : ''}` : `Sending: ${r.stats.sent} so far; the rest go out in the next run`, id: c.id };
@@ -235,13 +248,15 @@ export async function cancelCampaignAction(id: string): Promise<ActionResult<Msg
 
 export async function testSendAction(input: unknown): Promise<ActionResult<Msg>> {
   return run('marketing.write', async (ctx) => {
-    const p = z.object({ brand: brandZ, channel: channelZ, to: z.string().trim().max(160), message: textZ(1000, 1), subject: textZ(120).default(''), promoCode: z.string().trim().toUpperCase().max(20).optional() }).parse(input);
+    const p = z.object({ brand: brandZ, channel: channelZ, to: z.string().trim().max(160), message: textZ(1000, 1), subject: textZ(120).default(''), promoCode: z.string().trim().toUpperCase().max(20).optional(), exact: z.boolean().default(false) }).parse(input);
     assertBrand(ctx, p.brand);
+    const problem = p.exact ? exactProblem(p.channel, BRAND_NAMES[p.brand], p.message, !!p.promoCode) : null;
+    if (problem) throw new Error(problem);
     const to = p.channel === 'email' ? normaliseEmail(p.to) : normalizeTzPhone(p.to);
     if (!to) throw new Error(p.channel === 'email' ? 'Enter a valid email address' : 'Enter a valid +255 mobile number');
     await limit('campaign-test', 10, 3600, ctx.id);
     const code = p.promoCode ? ((await usableCode(p.brand, p.promoCode))?.code ?? p.promoCode) : 'CODE';
-    await testSend(p.brand, p.channel, to, p.message, p.subject, code, ctx.name);
+    await testSend(p.brand, p.channel, to, p.message, p.subject, code, ctx.name, p.exact);
     await audit(ctx.email, 'campaign.test_send', 'Campaign', '', { brand: p.brand, channel: p.channel });
     return { message: 'Test message sent' };
   });

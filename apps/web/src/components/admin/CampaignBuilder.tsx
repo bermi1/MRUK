@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { composeMessage, renderMessage, smsSegments } from '@bt/core';
+import { composeMessage, exactProblem, renderMessage, smsSegments } from '@bt/core';
 import { audienceCountAction, saveCampaignAction, testSendAction, type SmsListPreview } from '@/app/actions/marketing-admin';
 import { UploadNumbers } from './UploadNumbers';
 
@@ -18,6 +18,10 @@ export interface BuilderProps {
   staffName: string;
   /** False while SMS go to the mock outbox or the Textify stub: messages are not delivered. */
   smsLive: boolean;
+  /** SMS credit left at the gateway (null = unknown). */
+  smsBalance?: number | null;
+  /** Open with the Christmas greeting filled in. */
+  greeting?: boolean;
   /** Sending hours for uploaded lists, e.g. "08:00–20:00 EAT". */
   sendWindowLabel: string;
 }
@@ -35,19 +39,26 @@ function Step({ n, title }: { n: number; title: string }) {
 
 const BRAND_NAME: Record<Brand, string> = { mruk: 'Mr UK', skywood: 'Skywood' };
 
-export function CampaignBuilder({ brands, initialBrand, categories, codes, canCreateCode, appUrl, staffName, smsLive, sendWindowLabel }: BuilderProps) {
+/** Client-approved Christmas SMS (one SMS each, sent exactly as written). */
+const CHRISTMAS: Record<Brand, string> = {
+  mruk: 'Heri ya Krismasi kutoka Mr UK! Asante kwa kutuchagua. Tunakutakia wewe na familia yako amani, furaha na afya njema. www.mruk.co.tz Piga 0741737373',
+  skywood: 'Skywood inakutakia Krismasi Njema! Sikukuu yako ijae upendo, vicheko na muziki mzuri. Asante kwa kuwa nasi mwaka huu. www.skywood.co.tz Piga 0741737373',
+};
+
+export function CampaignBuilder({ brands, initialBrand, categories, codes, canCreateCode, appUrl, staffName, smsLive, smsBalance = null, greeting = false, sendWindowLabel }: BuilderProps) {
   const router = useRouter();
   const [brand, setBrand] = useState<Brand>(initialBrand);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(greeting ? `Christmas greeting ${BRAND_NAME[initialBrand]}` : '');
+  const [exactOn, setExact] = useState(greeting);
   const [channel, setChannel] = useState<Channel>('sms');
-  const [type, setType] = useState<'subscribers' | 'customers' | 'all' | 'upload'>('subscribers');
+  const [type, setType] = useState<'subscribers' | 'customers' | 'all' | 'upload'>(greeting ? 'upload' : 'subscribers');
   const [upload, setUpload] = useState<SmsListPreview | null>(null);
   const [consent, setConsent] = useState(false);
   const [cat, setCat] = useState('');
   const [lapsed, setLapsed] = useState('');
   const [minOrders, setMinOrders] = useState('');
   const [tier, setTier] = useState('');
-  const [message, setMessage] = useState('Hi {name}, ');
+  const [message, setMessage] = useState(greeting ? CHRISTMAS[initialBrand] : 'Hi {name}, ');
   const [subject, setSubject] = useState('');
   const [promo, setPromo] = useState<'none' | 'existing' | 'new'>('none');
   const [code, setCode] = useState('');
@@ -64,9 +75,10 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
   const ta = useRef<HTMLTextAreaElement>(null);
 
   const listId = type === 'upload' ? (upload?.listId ?? '') : '';
+  const exact = exactOn && channel === 'sms';
   const audience = useMemo(
-    () => (type === 'upload' ? { type, filters: {}, ...(listId ? { list: { id: listId } } : {}) } : { type, filters: { boughtCategory: cat, lastOrderBeforeDays: lapsed, minOrders, tier } }),
-    [type, listId, cat, lapsed, minOrders, tier],
+    () => (type === 'upload' ? { type, filters: {}, ...(exact ? { exact } : {}), ...(listId ? { list: { id: listId } } : {}) } : { type, ...(exact ? { exact } : {}), filters: { boughtCategory: cat, lastOrderBeforeDays: lapsed, minOrders, tier } }),
+    [type, listId, cat, lapsed, minOrders, tier, exact],
   );
   const brandCodes = codes.filter((c) => !c.brandKey || c.brandKey === brand);
   const codeValue = promo === 'existing' ? code : promo === 'new' ? newCode.code.toUpperCase() : '';
@@ -106,9 +118,23 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
 
   // Preview with a realistic unsubscribe link so the length (and SMS cost) is right.
   const sampleUrl = `${appUrl.replace(/\/$/, '')}/${brand}/unsubscribe?t=s.c${'x'.repeat(24)}.${'y'.repeat(32)}`;
-  const preview = composeMessage(channel, BRAND_NAME[brand], renderMessage(message, { name: 'Neema', code: codeValue || 'CODE' }), sampleUrl);
+  const body = renderMessage(message, { name: 'Neema', code: codeValue || 'CODE' });
+  const preview = exact ? body.trim() : composeMessage(channel, BRAND_NAME[brand], body, sampleUrl);
+  const exactIssue = exact ? exactProblem(channel, BRAND_NAME[brand], message, promo !== 'none') : null;
   const seg = smsSegments(preview);
   const usesCode = message.includes('{code}');
+
+  function fillGreeting(b: Brand) {
+    setMessage(CHRISTMAS[b]);
+    setExact(true);
+    setPromo('none');
+    setName(`Christmas greeting ${BRAND_NAME[b]}`);
+  }
+
+  function changeBrand(b: Brand) {
+    setBrand(b);
+    if (message === CHRISTMAS[brand]) fillGreeting(b); // never send one shop's greeting as the other
+  }
 
   function insert(token: string) {
     const el = ta.current;
@@ -170,8 +196,13 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
         {channel === 'sms' && !smsLive && (
           <div role="alert" data-testid="sms-not-connected" className="ad-alert warn" style={{ display: 'block' }}>
             <b>SMS provider not connected — messages are not being delivered</b>
-            <p style={{ fontSize: 12.5, margin: '4px 0 0' }}>Sends are recorded for testing only until the Textify gateway is connected.</p>
+            <p style={{ fontSize: 12.5, margin: '4px 0 0' }}>To connect Textify: in Vercel, open this site&apos;s project › Settings › Environment Variables, set SMS_ADAPTER to textify and SMS_API_KEY to your Textify key, then redeploy.</p>
           </div>
+        )}
+        {channel === 'sms' && smsLive && (
+          <p data-testid="sms-connected" className="ad-muted2" style={{ fontSize: 12.5 }}>
+            {smsBalance === null ? 'Textify key found, but the balance could not be read. Send yourself a test first.' : `Textify connected · ${smsBalance.toLocaleString('en-US')} SMS credit left`}
+          </p>
         )}
         <Step n={1} title="Audience" />
         <div className="ad-form three">
@@ -181,7 +212,7 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
           </label>
           <label className="ad-field">
             Brand
-            <select aria-label="Brand" value={brand} onChange={(e) => setBrand(e.target.value as Brand)} disabled={brands.length < 2}>
+            <select aria-label="Brand" value={brand} onChange={(e) => changeBrand(e.target.value as Brand)} disabled={brands.length < 2}>
               {brands.map((b) => (
                 <option key={b} value={b}>
                   {BRAND_NAME[b]}
@@ -290,6 +321,11 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
             <button type="button" className="ad-btn line sm" onClick={() => insert('{code}')}>
               {'{code}'}
             </button>
+            {channel === 'sms' && (
+              <button type="button" className="ad-btn line sm" onClick={() => fillGreeting(brand)}>
+                Christmas greeting
+              </button>
+            )}
           </span>
           {channel === 'sms' ? (
             <span id="seg-count" className="ad-muted2" style={{ fontSize: 12.5 }} data-testid="sms-segments">
@@ -301,6 +337,12 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
             </span>
           )}
         </div>
+        {channel === 'sms' && (
+          <label className="ad-check">
+            <input type="checkbox" checked={exactOn} onChange={(e) => setExact(e.target.checked)} /> Greeting only: send exactly as written, without the opt-out line. Do not use for offers.
+          </label>
+        )}
+        {exactIssue && <p className="ad-msg err">{exactIssue}</p>}
         {seg.encoding === 'unicode' && channel === 'sms' && <p className="ad-msg err">Emoji or special characters switch SMS to Unicode: 70 characters per part, more parts per person.</p>}
         {type === 'upload' && upload && !upload.hasNames && message.includes('{name}') && <p className="ad-muted2" style={{ fontSize: 12 }}>This list has no names: {'{name}'} becomes &quot;there&quot; (&quot;Hi there&quot;).</p>}
 
@@ -411,7 +453,7 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
         <section className="ad-card">
           <h2 className="ad-h">Preview</h2>
           <p className="ad-muted2" style={{ fontSize: 12 }}>
-            As Neema would see it. The brand name and opt-out are added automatically.
+            As Neema would see it. {exact ? 'Sent exactly as written.' : 'The brand name and opt-out are added automatically.'}
           </p>
           <pre data-testid="campaign-preview" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', background: '#F4F5F9', borderRadius: 12, padding: 12, fontSize: 13, lineHeight: 1.5, fontFamily: 'inherit', marginTop: 8 }}>
             {channel === 'email' ? `Subject: ${subject || '—'}\n\n` : ''}
@@ -431,7 +473,7 @@ export function CampaignBuilder({ brands, initialBrand, categories, codes, canCr
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  const r = await testSendAction({ brand, channel, to: testTo, message, subject, promoCode: codeValue || undefined });
+                  const r = await testSendAction({ brand, channel, to: testTo, message, subject, promoCode: codeValue || undefined, exact });
                   setTestMsg(r.ok ? { ok: true, text: r.data?.message ?? 'Sent' } : { ok: false, text: r.error });
                 })
               }

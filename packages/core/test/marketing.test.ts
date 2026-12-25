@@ -5,6 +5,7 @@ import {
   composeMessage,
   dedupeBy,
   describeAudience,
+  exactProblem,
   firstName,
   hasFilters,
   LOYALTY_DEFAULTS,
@@ -120,6 +121,14 @@ describe('messages', () => {
     expect(sms).toBe('Mr UK: New fridges in stock.\nReply STOP to opt out or visit https://x/u');
     expect(composeMessage('whatsapp', 'Skywood', 'Skywood deals this week', 'u')).toMatch(/^Skywood deals this week\nReply STOP/);
     expect(composeMessage('email', 'Skywood', 'Hello', 'u')).toContain('Unsubscribe: u');
+  });
+  it('sends a greeting as written only by SMS, with the shop name and without a promo code', () => {
+    const text = 'Heri ya Krismasi kutoka Mr UK!';
+    expect(exactProblem('sms', 'Mr UK', text, false)).toBeNull();
+    expect(exactProblem('sms', 'Skywood', text, false)).toContain('Skywood');
+    expect(exactProblem('sms', 'Mr UK', text, true)).toContain('opt-out');
+    expect(exactProblem('sms', 'Mr UK', `${text} {code}`, false)).toContain('opt-out');
+    expect(exactProblem('email', 'Mr UK', text, false)).toContain('Only SMS');
   });
   it('counts SMS segments (160/153 GSM, 70/67 unicode)', () => {
     expect(smsSegments('')).toMatchObject({ segments: 0, remaining: 160 });

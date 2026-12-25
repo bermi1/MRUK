@@ -113,3 +113,29 @@ test('marketing uploads numbers (paste and CSV), confirms consent and sends a bu
   expect((await c.subscriber.findFirstOrThrow({ where: { brandKey: 'mruk', phone: e164(a) } })).unsubscribedAt).not.toBeNull();
   await c.$disconnect();
 });
+
+test('the Christmas greeting link fills in the shop greeting, sent exactly as written in one SMS', async ({ page }) => {
+  const c = db();
+  const phone = `+25574${String(Date.now()).slice(-7)}`;
+  await c.rateLimit.deleteMany({});
+  await staffSignIn(page, 'bernard@bermitechs.com');
+  await page.goto('/admin/marketing/new?b=skywood&t=christmas');
+  const preview = page.getByTestId('campaign-preview');
+  await expect(preview).toContainText('Skywood inakutakia Krismasi Njema!');
+  await expect(preview).not.toContainText('STOP');
+  await expect(page.getByTestId('sms-segments')).toContainText('· 1 SMS ·');
+  // Changing the shop changes the greeting too.
+  await page.getByLabel('Brand', { exact: true }).selectOption('mruk');
+  await expect(preview).toContainText('Heri ya Krismasi kutoka Mr UK!');
+  await page.getByLabel('Numbers', { exact: true }).fill(phone);
+  await page.getByRole('button', { name: 'Check numbers' }).click();
+  await expect(page.getByTestId('audience-count')).toContainText('1 recipient');
+  await page.getByLabel('I confirm these people agreed to receive marketing SMS from Mr UK').check();
+  await page.getByRole('button', { name: 'Send now…' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('SMS, 1 part each (1 SMS)');
+  await page.getByRole('button', { name: 'Confirm and send' }).click();
+  await expect(page.getByTestId('campaign-name')).toContainText('Christmas greeting Mr UK');
+  const saved = await c.campaign.findFirstOrThrow({ where: { name: 'Christmas greeting Mr UK' }, orderBy: { createdAt: 'desc' } });
+  expect(saved.audience).toMatchObject({ type: 'upload', exact: true });
+  await c.$disconnect();
+});

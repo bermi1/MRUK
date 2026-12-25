@@ -138,6 +138,8 @@ export interface Audience {
   filters: AudienceFilters;
   /** Uploaded list (type 'upload' only). Numbers live in RecipientListEntry, never here. */
   list?: { id: string; count?: number; source?: 'paste' | 'csv'; fileName?: string };
+  /** SMS greeting sent exactly as written: no brand prefix, no opt-out line (see exactProblem). */
+  exact?: boolean;
 }
 
 /** What we know about one person for filtering. */
@@ -226,6 +228,17 @@ export function composeMessage(channel: CampaignChannel, brandName: string, body
   if (channel === 'email') return `${text}\n\n—\n${brandName}. You are receiving this because you subscribed. Unsubscribe: ${unsubscribeUrl}`;
   const prefixed = text.toLowerCase().startsWith(brandName.toLowerCase()) ? text : `${brandName}: ${text}`;
   return `${prefixed}\nReply STOP to opt out or visit ${unsubscribeUrl}`;
+}
+
+/**
+ * Why a message cannot be sent "exactly as written" (null = fine). Only for greetings that name the
+ * shop; anything with a promo code is marketing and must carry the opt-out line.
+ */
+export function exactProblem(channel: CampaignChannel, brandName: string, body: string, hasCode: boolean): string | null {
+  if (channel !== 'sms') return 'Only SMS can be sent exactly as written';
+  if (hasCode || usesCode(body)) return 'A message with a promo code must include the opt-out line';
+  if (!body.toLowerCase().includes(brandName.toLowerCase())) return `Write the shop name (${brandName}) in the message`;
+  return null;
 }
 
 // SMS segments --------------------------------------------------------------------------------

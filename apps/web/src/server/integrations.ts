@@ -33,7 +33,6 @@ function build() {
     // Live with real credentials; the mock only in development or an explicit demo site (never a real shop);
     // otherwise not configured, and Pay Later stays hidden (see advanceReady / payLaterOn).
     advance: advanceReady ? azaniaAdvanceFromEnv({ AZANIA_ADVANCE_BASE_URL: env.AZANIA_ADVANCE_BASE_URL, AZANIA_SP_ID: env.AZANIA_SP_ID, AZANIA_SP_PASSWORD: env.AZANIA_SP_PASSWORD, NODE_ENV: env.NODE_ENV }) : DISABLED_ADVANCE,
-    // Textify is a stub until their API details arrive: it fails every send with a clear error.
     sms: env.SMS_ADAPTER === 'mock' ? new MockSms() : new TextifySms({ url: env.SMS_API_URL, key: env.SMS_API_KEY, sender: env.SMS_SENDER_ID }),
     whatsapp: env.WHATSAPP_ADAPTER === 'mock' ? new MockWhatsApp() : notConfigured('WhatsApp'),
     email: env.EMAIL_ADAPTER === 'mock' ? new MockEmail() : notConfigured('Email'),
@@ -49,5 +48,5 @@ function build() {
 
 export const integrations = (g.__btIntegrations ??= build());
 
-/** True only when SMS really reach phones (no live adapter exists yet: mock and the Textify stub are not). */
+/** True only when SMS really reach phones (Textify with a key; the mock never does). */
 export const smsDelivering = integrations.sms.live === true;

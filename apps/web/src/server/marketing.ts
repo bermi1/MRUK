@@ -18,6 +18,7 @@ import {
   type CampaignChannel,
   type PersonStats,
 } from '@bt/core';
+import type { SmsErrorKind } from '@bt/integrations';
 import { env } from './env';
 import { integrations } from './integrations';
 import { tiersFor } from './loyalty';
@@ -277,7 +278,8 @@ async function deliver(brand: Brand, channel: CampaignChannel, to: string, subje
   return integrations.email.send(to, subject, text);
 }
 
-export function messageFor(brand: Brand, channel: CampaignChannel, body: string, r: { name: string; subscriberId: string | null; customerId: string | null; listEntryId?: string | null }, code: string | null): string {
+export function messageFor(brand: Brand, channel: CampaignChannel, body: string, r: { name: string; subscriberId: string | null; customerId: string | null; listEntryId?: string | null }, code: string | null, exact = false): string {
+  if (exact && channel === 'sms') return renderMessage(body, { name: r.name, code }).trim();
   const url = r.listEntryId ? unsubscribeUrl(brand, 'l', r.listEntryId) : r.subscriberId ? unsubscribeUrl(brand, 's', r.subscriberId) : r.customerId ? unsubscribeUrl(brand, 'c', r.customerId) : `${env.APP_URL.replace(/\/$/, '')}/${brand}`;
   return composeMessage(channel, BRAND_NAMES[brand], renderMessage(body, { name: r.name, code }), url);
 }
@@ -306,6 +308,49 @@ export async function campaignStats(campaignId: string, targeted: number, optedO
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class CampaignError extends Error {}
+
+const cleanError = (e: unknown) => (e instanceof Error ? e.message : 'Send failed').replace(/\+?\d{9,}/g, '•••').slice(0, 200);
+
+/** One gateway request for a chunk. Recipients are claimed first, so a parallel run never messages them again. */
+async function sendSmsChunk(campaignId: string, brand: Brand, part: (Recipient & { hash: string; text: string })[]): Promise<{ processed: number; stopped?: string }> {
+  const rows = await prisma.campaignSend.createManyAndReturn({
+    data: part.map((r) => ({ campaignId, to: mask('sms', r.address), toHash: r.hash, subscriberId: r.subscriberId, customerId: r.customerId, status: 'pending' })),
+    skipDuplicates: true,
+    select: { toHash: true },
+  });
+  const claimed = new Set(rows.map((r) => r.toHash));
+  const mine = part.filter((r) => claimed.has(r.hash));
+  if (!mine.length) return { processed: 0 };
+  const where = (rs: typeof mine) => ({ campaignId, status: 'pending', toHash: { in: rs.map((r) => r.hash) } });
+  const mark = (rs: typeof mine, status: string, error: string | null = null) => prisma.campaignSend.updateMany({ where: where(rs), data: { status, error, at: new Date() } });
+  /** Sends these; returns a reason when the whole campaign must stop, and frees everyone not messaged. */
+  const attempt = async (rs: typeof mine): Promise<string | undefined> => {
+    try {
+      await integrations.sms.sendMany(rs.map((r) => ({ to: r.address, text: r.text })), { sender: smsSenderFor(brand) });
+    } catch (e) {
+      // Not instanceof: the shared adapter can come from another server bundle with its own SmsError class.
+      const kind = (e as { kind?: SmsErrorKind }).kind ?? 'unknown';
+      if (kind === 'message' && rs.length > 1) {
+        // One bad number refuses the whole request: halve it until only the bad one is left out.
+        const mid = Math.ceil(rs.length / 2);
+        const first = await attempt(rs.slice(0, mid));
+        if (!first) return attempt(rs.slice(mid));
+        await prisma.campaignSend.deleteMany({ where: where(rs.slice(mid)) });
+        return first;
+      }
+      if (kind === 'account') {
+        await prisma.campaignSend.deleteMany({ where: where(rs) });
+        return cleanError(e);
+      }
+      await mark(rs, 'failed', cleanError(e));
+      return kind === 'unknown' ? cleanError(e) : undefined;
+    }
+    await mark(rs, 'sent');
+    return undefined;
+  };
+  const stopped = await attempt(mine);
+  return { processed: mine.length, ...(stopped ? { stopped } : {}) };
+}
 
 /**
  * Send (or resume) a campaign. Safe to run again or in parallel: each recipient gets a
@@ -337,7 +382,8 @@ export async function sendCampaign(campaignId: string): Promise<{ status: string
     await prisma.campaign.update({ where: { id: c.id }, data: { status: 'draft' } });
     throw new CampaignError('The message uses {code} but no promo code is attached');
   }
-  const { recipients, optedOut } = await resolveAudience(brand, channel, c.audience as unknown as Audience);
+  const audience = c.audience as unknown as Audience;
+  const { recipients, optedOut } = await resolveAudience(brand, channel, audience);
   const done = new Set((await prisma.campaignSend.findMany({ where: { campaignId: c.id }, select: { toHash: true } })).map((s) => s.toHash));
   const all = recipients.map((r) => ({ ...r, hash: sha256(`${channel}:${r.address}`) }));
   const current = new Set(all.map((r) => r.hash));
@@ -351,6 +397,18 @@ export async function sendCampaign(campaignId: string): Promise<{ status: string
       break;
     }
     const part = todo.slice(i, i + MARKETING_DEFAULTS.chunkSize);
+    if (channel === 'sms') {
+      const r = await sendSmsChunk(c.id, brand, part.map((x) => ({ ...x, text: messageFor(brand, channel, c.message, x, code, audience.exact) })));
+      processed += r.processed;
+      if (r.stopped) {
+        // Key, sender name, balance or gateway trouble: stop here so the rest of the list is not used up.
+        const stats = await campaignStats(c.id, all.length + [...done].filter((h) => !current.has(h)).length, optedOut);
+        await prisma.campaign.update({ where: { id: c.id }, data: { status: 'draft', stats: stats as unknown as Prisma.InputJsonValue } });
+        throw new CampaignError(`Stopped: ${r.stopped}. ${stats.sent} sent so far. Fix this, then press Send now: people already messaged are skipped.`);
+      }
+      if (i + MARKETING_DEFAULTS.chunkSize < todo.length && MARKETING_DEFAULTS.pauseMs) await sleep(MARKETING_DEFAULTS.pauseMs);
+      continue;
+    }
     for (const r of part) {
       try {
         await prisma.campaignSend.create({ data: { campaignId: c.id, to: mask(channel, r.address), toHash: r.hash, subscriberId: r.subscriberId, customerId: r.customerId, status: 'pending' } });
@@ -401,8 +459,8 @@ export async function runDueCampaigns(now = new Date()) {
 }
 
 /** One message to a staff phone/email so they can check the wording before sending. */
-export async function testSend(brand: Brand, channel: CampaignChannel, address: string, body: string, subject: string, code: string | null, staffName: string) {
-  const text = messageFor(brand, channel, body, { name: staffName, subscriberId: null, customerId: null }, code);
+export async function testSend(brand: Brand, channel: CampaignChannel, address: string, body: string, subject: string, code: string | null, staffName: string, exact = false) {
+  const text = messageFor(brand, channel, body, { name: staffName, subscriberId: null, customerId: null }, code, exact);
   await deliver(brand, channel, address, `[TEST] ${subject || 'Campaign'}`, `[TEST] ${text}`);
   return text;
 }

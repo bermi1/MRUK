@@ -12,6 +12,8 @@ import { smsDelivering } from '@/server/integrations';
 import { BRAND_NAMES, campaignStats, type Brand, type CampaignStats } from '@/server/marketing';
 
 export const metadata = { title: 'Campaign' };
+/** Send now / Keep sending run for up to ~45 s per batch. */
+export const maxDuration = 60;
 
 const SEND_PILL: Record<string, string> = { sent: 'pill-green', failed: 'pill-red', pending: 'pill-amber' };
 /** Per-recipient status as staff read it. */
@@ -24,7 +26,8 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) notFound();
   const c = await prisma.campaign.findUnique({ where: { id } });
   if (!c || !ctx.canBrand(c.brandKey)) notFound();
-  const done = ((await searchParams).done ?? '').slice(0, 160);
+  const done = ((await searchParams).done ?? '').slice(0, 400);
+  const problem = done.startsWith('Not finished');
   const saved = (c.stats ?? {}) as Partial<CampaignStats>;
   const [live, sends] = await Promise.all([campaignStats(c.id, saved.targeted ?? 0, saved.optedOut ?? 0), prisma.campaignSend.findMany({ where: { campaignId: c.id }, orderBy: { at: 'desc' }, take: 100 })]);
   const write = ctx.can('marketing.write');
@@ -32,13 +35,14 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const audience = c.audience as unknown as Audience;
   const list = audience.type === 'upload' && audience.list?.id ? await prisma.recipientList.findUnique({ where: { id: audience.list.id }, select: { source: true, fileName: true, count: true, stats: true, consentBy: true, consentAt: true, purgedAt: true } }) : null;
   const queued = Math.max(0, live.targeted - live.sent - live.failed);
-  const sample = composeMessage(c.channel as CampaignChannel, BRAND_NAMES[brand], renderMessage(c.message, { name: 'Neema', code: c.promoCode }), '<personal unsubscribe link>');
+  const body = renderMessage(c.message, { name: 'Neema', code: c.promoCode });
+  const sample = audience.exact ? body : composeMessage(c.channel as CampaignChannel, BRAND_NAMES[brand], body, '<personal unsubscribe link>');
   const pct = live.targeted ? Math.round((live.sent / live.targeted) * 100) : 0;
   return (
     <div className="ad-stack">
       <MarketingTabs current="campaigns" canWrite={write} />
       {done && (
-        <div role="status" style={{ borderRadius: 12, padding: '10px 12px', background: '#E7F5EE', color: '#0F5E42', fontSize: 13.5 }}>
+        <div role={problem ? 'alert' : 'status'} style={{ borderRadius: 12, padding: '10px 12px', background: problem ? '#FDECE7' : '#E7F5EE', color: problem ? '#8A2E1B' : '#0F5E42', fontSize: 13.5 }}>
           {done}
         </div>
       )}
@@ -150,7 +154,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               {list.purgedAt && <div className="ad-muted2">Numbers deleted {fmtDateTime(list.purgedAt)} (retention)</div>}
             </div>
           )}
-          <p className="ad-muted2" style={{ fontSize: 12 }}>Example for a customer called Neema. Each person gets their own unsubscribe link from {BRAND_NAMES[brand]}.</p>
+          <p className="ad-muted2" style={{ fontSize: 12 }}>Example for a customer called Neema. {audience.exact ? 'Sent exactly as written, without an opt-out line.' : `Each person gets their own unsubscribe link from ${BRAND_NAMES[brand]}.`}</p>
         </section>
       </div>
     </div>
