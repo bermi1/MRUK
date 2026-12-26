@@ -15,8 +15,14 @@ export function SeasonMusic({ play, stop }: { play: string; stop: string }) {
 
   useEffect(() => {
     const hide = () => document.hidden && audio.current?.pause();
+    // One sound at a time: the hero film's sound stops the songs (and the other way round, below).
+    const film = (e: Event) => (e as CustomEvent<string>).detail !== 'music' && audio.current?.pause();
     document.addEventListener('visibilitychange', hide);
-    return () => document.removeEventListener('visibilitychange', hide);
+    window.addEventListener('bt:sound', film);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('bt:sound', film);
+    };
   }, []);
 
   const start = (i: number) => {
@@ -27,6 +33,7 @@ export function SeasonMusic({ play, stop }: { play: string; stop: string }) {
       a.src = TRACKS[i]!;
     }
     a.volume = 0.5;
+    window.dispatchEvent(new CustomEvent('bt:sound', { detail: 'music' }));
     a.play().catch(() => setOn(false));
   };
 

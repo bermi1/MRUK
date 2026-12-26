@@ -55,6 +55,8 @@ export const ArrowRightIcon = (p: S) => <Svg {...p}><path d="M5 12h14M13 6l6 6-6
 export const ChevronLeftIcon = (p: S) => <Svg {...p}><path d="M15 5l-7 7 7 7" /></Svg>;
 export const ChevronRightIcon = (p: S) => <Svg {...p}><path d="M9 5l7 7-7 7" /></Svg>;
 export const PlayIcon = (p: S) => <Svg {...p}><path d="M7 4.5v15l12-7.5z" /></Svg>;
+export const SoundIcon = (p: S) => <Svg {...p}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4ZM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /></Svg>;
+export const MuteIcon = (p: S) => <Svg {...p}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4ZM16 9.5l5 5M21 9.5l-5 5" /></Svg>;
 export const PauseIcon = (p: S) => <Svg {...p}><path d="M8 5v14M16 5v14" /></Svg>;
 export const SparkleIcon = (p: S) => <Svg {...p}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z" /></Svg>;
 export const BoltIcon = (p: S) => <Svg {...p}><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></Svg>;

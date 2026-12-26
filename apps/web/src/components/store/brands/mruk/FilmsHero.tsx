@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRightIcon, PauseIcon, PlayIcon } from '@/components/icons';
+import { ArrowRightIcon, MuteIcon, PauseIcon, PlayIcon, SoundIcon } from '@/components/icons';
 import { primeAutoplay, videoAllowed } from '../HeroMedia';
 import { PImg } from '../../PImg';
 
@@ -16,8 +16,10 @@ export interface Film {
  * then back to the first), under one calm headline. The first poster is the first paint (LCP); videos load
  * only after mount and only where motion and data allow, so slow or data-saving phones keep the photo.
  * If the browser refuses autoplay, the poster simply stays. The pause button stops the film in place.
+ * Browsers only start films silently, so a film with a soundtrack (`sound`) gets a button that restarts it with
+ * sound; the sound goes off again when the film leaves the screen, the tab is hidden or the season music starts.
  */
-export function FilmsHero({ films, eyebrow, title, sub, primary, secondary, labels, feature }: {
+export function FilmsHero({ films, eyebrow, title, sub, primary, secondary, labels, sound, feature }: {
   films: Film[];
   eyebrow: string;
   title: string;
@@ -25,6 +27,7 @@ export function FilmsHero({ films, eyebrow, title, sub, primary, secondary, labe
   primary: { href: string; label: string };
   secondary: { href: string; label: string };
   labels: { pause: string; play: string };
+  sound?: { on: string; off: string };
   /** Key product shown on the hero (bottom-left glass card). */
   feature?: { href: string; name: string; model: string; sub: string; img: string; price: string; kicker: string };
 }) {
@@ -32,6 +35,8 @@ export function FilmsHero({ films, eyebrow, title, sub, primary, secondary, labe
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [loud, setLoud] = useState(false);
+  const box = useRef<HTMLElement>(null);
   const refs = useRef<(HTMLVideoElement | null)[]>([]);
   const n = films.length;
 
@@ -72,6 +77,39 @@ export function FilmsHero({ films, eyebrow, title, sub, primary, secondary, labe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i, ok]);
 
+  useEffect(() => {
+    refs.current.forEach((v) => {
+      if (v) v.muted = !loud;
+    });
+    if (!loud) return;
+    const off = () => setLoud(false);
+    const hide = () => document.hidden && off();
+    const music = (e: Event) => (e as CustomEvent<string>).detail === 'music' && off();
+    const seen = new IntersectionObserver(([e]) => e && !e.isIntersecting && off());
+    if (box.current) seen.observe(box.current);
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('bt:sound', music);
+    return () => {
+      seen.disconnect();
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('bt:sound', music);
+    };
+  }, [loud]);
+
+  const toggleSound = () => {
+    const v = refs.current[i];
+    if (!v) return;
+    if (loud) return setLoud(false);
+    window.dispatchEvent(new CustomEvent('bt:sound', { detail: 'film' }));
+    // Unmute inside the tap itself, or the browser refuses the sound; the film starts again with its song.
+    v.muted = false;
+    v.volume = 0.8;
+    v.currentTime = 0;
+    v.play().catch(() => setLoud(false));
+    setPaused(false);
+    setLoud(true);
+  };
+
   const toggle = () => {
     const v = refs.current[i];
     if (!v) return setPaused((p) => !p);
@@ -88,7 +126,7 @@ export function FilmsHero({ films, eyebrow, title, sub, primary, secondary, labe
   if (!first) return null;
 
   return (
-    <section className="mu-film mv-films" aria-label={eyebrow} data-testid="mruk-film">
+    <section ref={box} className="mu-film mv-films" aria-label={eyebrow} data-testid="mruk-film">
       <div className="mu-film-media" aria-hidden="true">
         <img src={first.poster} alt="" className="mu-film-img" fetchPriority="high" decoding="async" width={1600} height={900} />
         {ok &&
@@ -97,20 +135,20 @@ export function FilmsHero({ films, eyebrow, title, sub, primary, secondary, labe
               key={f.src}
               ref={(el) => {
                 refs.current[k] = el;
-                if (el) {
+                if (el && !loud) {
                   el.muted = true;
                   el.defaultMuted = true;
                   el.setAttribute('muted', '');
                 }
               }}
               className={`mu-film-img mv-film-v ${k === i ? 'on' : ''}`}
-              muted
+              muted={!loud}
               playsInline
               loop={n === 1}
               preload={k === i ? 'auto' : k === (i + 1) % n && preloadNext ? 'auto' : 'none'}
               tabIndex={-1}
               onEnded={() => n > 1 && setI((x) => (x + 1) % n)}
-              onCanPlay={(e) => k === i && !paused && primeAutoplay(e.currentTarget)}
+              onCanPlay={(e) => k === i && !paused && !loud && primeAutoplay(e.currentTarget)}
               onTimeUpdate={(e) => k === i && setProgress(e.currentTarget.duration ? e.currentTarget.currentTime / e.currentTarget.duration : 0)}
             >
               <source src={f.src} type="video/mp4" />
@@ -158,6 +196,12 @@ export function FilmsHero({ films, eyebrow, title, sub, primary, secondary, labe
                   </button>
                 ))}
               </div>
+            )}
+            {sound && (
+              <button type="button" className="mv-film-pause mv-film-sound" data-testid="film-sound" onClick={toggleSound}>
+                {loud ? <MuteIcon size={18} strokeWidth={1.6} /> : <SoundIcon size={18} strokeWidth={1.6} />}
+                {loud ? sound.off : sound.on}
+              </button>
             )}
             <button type="button" className="mv-film-pause" onClick={toggle} aria-pressed={paused} aria-label={paused ? labels.play : labels.pause}>
               {paused ? <PlayIcon size={16} strokeWidth={1.6} /> : <PauseIcon size={16} strokeWidth={1.6} />}

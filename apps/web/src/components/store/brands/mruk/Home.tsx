@@ -161,6 +161,7 @@ export function MrukHome(props: {
         primary={{ href: `${b}/shop`, label: t('filmShop') }}
         secondary={{ href: `${b}/deals`, label: t('mv7Deals') }}
         labels={{ pause: t('mv7PauseVideo'), play: t('pdPlay') }}
+        sound={season ? { on: t('filmSoundOn'), off: t('filmSoundOff') } : undefined}
         feature={keyProd ? { href: `${b}/p/${keyProd.id}`, name: keyProd.name, model: keyProd.model, sub: keyProd.sub, img: keyProd.img, price: fmt(keyProd.price), kicker: t('mv7KeyProd') } : undefined}
       />
       {/* Trust line: the four promises in one calm row, each linking to the detail */}

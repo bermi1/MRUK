@@ -104,3 +104,34 @@ test('Christmas songs are served on the single-brand domains (not rewritten to a
     expect(res.headers()['content-type']).toContain('audio/mpeg');
   }
 });
+
+test('the Mr UK Christmas film starts silent, plays its song on a tap, and never plays over the Christmas music', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  await signInOwner(page);
+  const ctx = await browser.newContext({ baseURL });
+  const store = await ctx.newPage();
+  try {
+    await setChristmas(page, true);
+    await store.goto('/mruk');
+    const film = store.getByTestId('mruk-film').locator('video');
+    const muted = () => film.evaluate((v: HTMLVideoElement) => v.muted);
+    const sound = store.getByTestId('film-sound');
+    await expect(sound).toBeVisible();
+    expect(await muted()).toBe(true);
+    await sound.click();
+    await expect.poll(muted).toBe(false);
+    // Still on after the film has run for a while (progress updates re-render the hero).
+    await store.waitForTimeout(1200);
+    expect(await muted()).toBe(false);
+    await store.getByTestId('season-music').click();
+    await expect.poll(muted).toBe(true);
+    await sound.click();
+    await expect.poll(muted).toBe(false);
+    await expect.poll(() => store.locator('audio').first().evaluate((a: HTMLAudioElement) => a.paused)).toBe(true);
+    await store.evaluate(() => window.scrollTo(0, 4000));
+    await expect.poll(muted).toBe(true);
+  } finally {
+    await setChristmas(page, false).catch(() => undefined);
+    await ctx.close();
+  }
+});
