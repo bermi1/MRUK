@@ -7,6 +7,8 @@ import { PImg } from '../../PImg';
 
 export interface Film {
   src: string;
+  /** Full HD file for large screens; phones and tablets get `src`. */
+  hd?: string;
   poster: string;
   label: string;
 }
@@ -39,6 +41,8 @@ export function FilmsHero({ films, eyebrow, title, sub, primary, secondary, labe
   const box = useRef<HTMLElement>(null);
   const refs = useRef<(HTMLVideoElement | null)[]>([]);
   const n = films.length;
+  // Read only after mount (`ok`), so the server and the first client render agree.
+  const large = ok && window.matchMedia('(min-width: 1024px)').matches;
 
   // Films load only after the page has painted (window load + idle), so the poster stays the LCP and the
   // first view is not slowed by video on mobile data.
@@ -151,7 +155,7 @@ export function FilmsHero({ films, eyebrow, title, sub, primary, secondary, labe
               onCanPlay={(e) => k === i && !paused && !loud && primeAutoplay(e.currentTarget)}
               onTimeUpdate={(e) => k === i && setProgress(e.currentTarget.duration ? e.currentTarget.currentTime / e.currentTarget.duration : 0)}
             >
-              <source src={f.src} type="video/mp4" />
+              <source src={large && f.hd ? f.hd : f.src} type="video/mp4" />
             </video>
           ))}
         <span className="mu-film-shade" />

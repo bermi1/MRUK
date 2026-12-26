@@ -10,7 +10,7 @@ import { HeroVideo } from '../HeroMedia';
 export const MRUK_FILM = { src: '/video/mruk-kitchen-film.mp4', poster: '/video/mruk-kitchen-film.webp' };
 
 /** Christmas season only: 39 s of the Mr UK Christmas TV advert, cut on the beat of its song. Starts silent; FilmsHero offers the sound. */
-export const MRUK_XMAS_FILM = { src: '/video/mruk-christmas-advert.mp4', poster: '/video/mruk-christmas-film.webp' };
+export const MRUK_XMAS_FILM = { src: '/video/mruk-christmas-720.mp4', hd: '/video/mruk-christmas-1080.mp4', poster: '/video/mruk-christmas-film.webp' };
 
 export function FilmHero({ title, sub, eyebrow, primary, secondary }: { title: string; sub: string; eyebrow: string; primary: { href: string; label: string }; secondary: { href: string; label: string } }) {
   return (
