@@ -36,7 +36,7 @@ interface PageMetaInput {
   /** Full title (already includes the brand where wanted); clipped to 60. */
   title: string;
   description: string;
-  images?: { url: string; alt?: string; width?: number; height?: number }[];
+  images?: { url: string; alt?: string }[];
   /** 'product': og:type is written by <OgProduct> in the page (Next's openGraph has no product type). */
   ogType?: 'website' | 'article' | 'product';
   noindex?: boolean;
@@ -44,14 +44,18 @@ interface PageMetaInput {
   other?: Record<string, string>;
 }
 
+/** The brand's designed 1200x630 share picture (tools/render-share.py, tools/compose-skywood.py). */
+export const shareImage = (brand: BrandKey) => `/img/share-${brand}.jpg`;
+const shareSize = (url: string) => (/\/img\/(season\/)?share-[\w-]+\.jpg$/.test(url) ? { width: 1200, height: 630 } : {});
+
 /** Metadata for one storefront page: absolute title, description, canonical, OG and Twitter. */
 export function pageMeta(m: PageMetaInput): Metadata {
   const title = clip(m.title, TITLE_MAX);
   const description = clip(m.description, DESC_MAX);
   const url = publicUrl(m.brand.key, m.path);
-  // Every page gets a share image: the page's own, else the brand hero (or logo).
+  // Every page gets a share image: the page's own, else the brand's share picture.
   const own = (m.images ?? []).filter((i) => i.url);
-  const images = (own.length ? own : [{ url: m.brand.heroImg || m.brand.logo, alt: m.brand.name }]).map((i) => ({ ...i, url: absUrl(i.url), alt: i.alt ?? title }));
+  const images = (own.length ? own : [{ url: shareImage(m.brand.key), alt: m.brand.name }]).map((i) => ({ url: absUrl(i.url), alt: i.alt ?? title, ...shareSize(i.url) }));
   return {
     title: { absolute: title },
     description,
@@ -68,9 +72,9 @@ export function privateMeta(title: string): Metadata {
   return { title, robots: { index: false, follow: false } };
 }
 
-/** Brand default share image: CMS SEO image, else the brand hero. */
+/** Brand default share image: the picture staff set in the CMS, else the designed one. */
 export function brandImage(brand: BrandView, cms: CmsView): string {
-  return cms.seo.img || brand.heroImg || brand.logo;
+  return cms.seo.img || shareImage(brand.key);
 }
 
 // Product copy -------------------------------------------------------------------

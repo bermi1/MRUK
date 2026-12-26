@@ -286,9 +286,11 @@ test('the New Year SMS link has its own preview picture and stays one page for s
     expect(link.ogImage).toEqual([expect.stringMatching(new RegExp(`/img/season/share-newyear-${brand}\\.jpg$`))]);
     expect(attr(link.head, /<meta property="og:url" content="([^"]*)"/)).toMatch(new RegExp(`/${brand}/2027$`));
     expect(link.canonical).toBe(home.canonical);
-    expect(home.ogImage.join()).not.toContain('newyear');
-    const img = await request.get(new URL(link.ogImage[0]!).pathname);
-    expect(img.headers()['content-type']).toBe('image/jpeg');
-    expect((await img.body()).length).toBeLessThan(300_000);
+    expect(home.ogImage).toEqual([expect.stringMatching(new RegExp(`/img/share-${brand}\\.jpg$`))]);
+    for (const u of [link.ogImage[0]!, home.ogImage[0]!]) {
+      const img = await request.get(new URL(u).pathname);
+      expect(img.headers()['content-type']).toBe('image/jpeg');
+      expect((await img.body()).length).toBeLessThan(300_000);
+    }
   }
 });

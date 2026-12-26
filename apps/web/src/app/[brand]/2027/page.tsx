@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ brand: st
     path: '/2027',
     title: `Heri ya Mwaka Mpya 2027 · ${brand.name}`,
     description: `${brand.name} inakutakia wewe na familia yako heri ya Mwaka Mpya 2027. Karibu utembelee duka letu mtandaoni.`,
-    images: [{ url: `/img/season/share-newyear-${key}.jpg`, alt: `Heri ya Mwaka Mpya 2027 kutoka ${brand.name}`, width: 1200, height: 630 }],
+    images: [{ url: `/img/season/share-newyear-${key}.jpg`, alt: `Heri ya Mwaka Mpya 2027 kutoka ${brand.name}` }],
   });
   return { ...meta, alternates: { canonical: publicUrl(key) } };
 }

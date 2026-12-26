@@ -1,3 +1,4 @@
+import { shareImage } from '@/server/seo';
 import Link from 'next/link';
 import { prisma } from '@bt/db';
 import { saveAboutAction, saveAnnouncementAction, saveDealsAction, saveHeroAction, saveMegaPromoAction, saveOfferAction, saveSeoAction, saveSocialAction } from '@/app/actions/admin';
@@ -47,7 +48,6 @@ export default async function CmsPage({ searchParams }: { searchParams: Promise<
   const pimg = (id: string) => products.find((p) => p.id === id)?.images[0] ?? '';
   // Up to 5 slides; a slide with an empty headline is left out (slide 1 is required).
   const slides = [0, 1, 2, 3, 4].map((i) => ({ ...heroDefaults(cms.hero[i] ?? { pid: products[0]?.id ?? '', eyebrow: '', title: '', sub: '', img: '' }) }));
-  const ogFallback = cms.hero[0]?.img || pimg(cms.hero[0]?.pid ?? '') || products.find((p) => p.images[0])?.images[0] || '';
   const deals = [...cms.deals, { title: '', save: 10, tag: 'Bundle', items: [] as string[] }];
   const productOptions = products.map((p) => (
     <option key={p.id} value={p.id}>
@@ -544,7 +544,7 @@ export default async function CmsPage({ searchParams }: { searchParams: Promise<
           <h2 className="ad-h" style={{ marginBottom: 10 }}>
             SEO and social sharing (Open Graph)
           </h2>
-          {write ? <SeoEditor key={brand} action={saveSeoAction.bind(null, brand)} title={cms.seo.title} desc={cms.seo.desc} img={cms.seo.img} fallbackImg={ogFallback} domain={b.domain} /> : ro}
+          {write ? <SeoEditor key={brand} action={saveSeoAction.bind(null, brand)} title={cms.seo.title} desc={cms.seo.desc} img={cms.seo.img} fallbackImg={shareImage(brand)} domain={b.domain} /> : ro}
         </section>
       </div>
     </div>
