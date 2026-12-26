@@ -278,3 +278,17 @@ test.describe('combined site (/<brand>/... URLs)', () => {
     });
   }
 });
+
+test('the New Year SMS link has its own preview picture and stays one page for search engines', async ({ request }) => {
+  for (const brand of ['mruk', 'skywood']) {
+    const [link, home] = [await getPage(request, `/${brand}/2027`), await getPage(request, `/${brand}`)];
+    expect(link.status).toBe(200);
+    expect(link.ogImage).toEqual([expect.stringMatching(new RegExp(`/img/season/share-newyear-${brand}\\.jpg$`))]);
+    expect(attr(link.head, /<meta property="og:url" content="([^"]*)"/)).toMatch(new RegExp(`/${brand}/2027$`));
+    expect(link.canonical).toBe(home.canonical);
+    expect(home.ogImage.join()).not.toContain('newyear');
+    const img = await request.get(new URL(link.ogImage[0]!).pathname);
+    expect(img.headers()['content-type']).toBe('image/jpeg');
+    expect((await img.body()).length).toBeLessThan(300_000);
+  }
+});

@@ -36,15 +36,24 @@ export function siteName(): string {
   return single ? BRAND_LABEL[single].name : 'Mr UK and Skywood';
 }
 
+/** The shops' real public addresses. */
+const LIVE_SITE: Record<BrandKey, string> = { mruk: 'https://www.mruk.co.tz', skywood: 'https://www.skywood.co.tz' };
+
+/** Production settings may still hold the technical *.vercel.app address: public links use the shop's own domain. */
+function publicOrigin(url: string, brand: BrandKey | undefined): string {
+  const u = trim(url);
+  return brand && process.env.VERCEL_ENV === 'production' && /^https:\/\/[^/]+\.vercel\.app$/.test(u) ? LIVE_SITE[brand] : u;
+}
+
 function appUrl(): string {
-  return trim(process.env.APP_URL || 'http://localhost:3000');
+  return publicOrigin(process.env.APP_URL || 'http://localhost:3000', storeBrand());
 }
 
 /** Origin plus prefix under which a brand's storefront paths live, without a trailing slash. */
 export function brandBase(brand: BrandKey): string {
   const single = storeBrand();
   if (single === brand) return appUrl();
-  if (single && process.env.OTHER_STORE_URL) return trim(process.env.OTHER_STORE_URL);
+  if (single && process.env.OTHER_STORE_URL) return publicOrigin(process.env.OTHER_STORE_URL, brand);
   return `${appUrl()}/${brand}`;
 }
 

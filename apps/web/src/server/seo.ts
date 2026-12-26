@@ -36,7 +36,7 @@ interface PageMetaInput {
   /** Full title (already includes the brand where wanted); clipped to 60. */
   title: string;
   description: string;
-  images?: { url: string; alt?: string }[];
+  images?: { url: string; alt?: string; width?: number; height?: number }[];
   /** 'product': og:type is written by <OgProduct> in the page (Next's openGraph has no product type). */
   ogType?: 'website' | 'article' | 'product';
   noindex?: boolean;
@@ -51,7 +51,7 @@ export function pageMeta(m: PageMetaInput): Metadata {
   const url = publicUrl(m.brand.key, m.path);
   // Every page gets a share image: the page's own, else the brand hero (or logo).
   const own = (m.images ?? []).filter((i) => i.url);
-  const images = (own.length ? own : [{ url: m.brand.heroImg || m.brand.logo, alt: m.brand.name }]).map((i) => ({ url: absUrl(i.url), alt: i.alt ?? title }));
+  const images = (own.length ? own : [{ url: m.brand.heroImg || m.brand.logo, alt: m.brand.name }]).map((i) => ({ ...i, url: absUrl(i.url), alt: i.alt ?? title }));
   return {
     title: { absolute: title },
     description,
