@@ -135,3 +135,11 @@ test('the Mr UK Christmas film starts silent, plays its song on a tap, and never
     await ctx.close();
   }
 });
+
+test('the Mr UK offer banner never leaves an empty picture space', async ({ page }) => {
+  await page.goto('/mruk');
+  const banner = page.getByTestId('offer-banner');
+  await banner.scrollIntoViewIfNeeded();
+  if (await banner.evaluate((el) => el.classList.contains('is-text'))) await expect(banner.locator('.mv7-offer-img')).toHaveCount(0);
+  else await expect(banner.locator('.mv7-offer-img img').first()).toBeVisible();
+});

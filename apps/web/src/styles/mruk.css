@@ -1832,3 +1832,10 @@
   [data-brand='mruk'] .grid-5 .ptile .pimg.is-loading { animation: muSkel 1.4s ease-in-out infinite; }
 }
 @keyframes muSkel { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* Offer banner with a bundle: its products side by side; text only when there is nothing to show (no empty space) */
+.mv7-offer-img.is-set { display: flex; align-items: stretch; gap: 16px; }
+.mv7-offer-img.is-set > span:not(.mv7-save) { position: relative; flex: 1; min-width: 0; border-radius: 18px; background: #fff; overflow: hidden; }
+.mv7-offer-img.is-set .pimg > img { padding: 8%; }
+.mv7-offer-img.is-set .mv7-save { top: 14px; left: 14px; padding: 6px 14px; font-size: 14px; }
+.mv7-offer.is-text { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 767px) { .mv7-offer-img.is-set { height: 190px; gap: 10px; } }

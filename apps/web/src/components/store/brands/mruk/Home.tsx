@@ -116,6 +116,9 @@ export function MrukHome(props: {
   // Offer banner: the deepest in-stock deal.
   const topDeal = inStockFirst([...deals].sort((a, c) => c.off - a.off)).find((d) => d.stock > 0 && !used.has(d.img));
   claim(topDeal?.img);
+  // With no single-product deal running, the banner shows the bundle that saves the most.
+  const offerImg = offer?.on ? offer.img : '';
+  const offerSet = topDeal ? undefined : [...sets].sort((x, y) => y.save - x.save)[0];
   const byPopular = (list: ProductView[]) => [...list].sort((x, y) => y.reviews - x.reviews || y.rating - x.rating);
   // Hero key product: popular, in stock, with a photo not used elsewhere.
   const keyProd = byPopular(shown).find((p) => p.stock > 0 && !used.has(p.img));
@@ -204,10 +207,10 @@ export function MrukHome(props: {
         </div>
       </section>
 
-      {/* Offer banner (blue): the deepest live deal, one tap to the deals page */}
+      {/* Offer banner: the deepest live deal, else the best bundle, one tap to the deals page. Never an empty picture space. */}
       {(offer?.on || topDeal) && (
         <section className="wrap mv7-sec">
-          <Link href={offer?.on ? offer.href : `${b}/deals`} className="mv7-offer" data-reveal>
+          <Link href={offer?.on ? offer.href : `${b}/deals`} className={`mv7-offer ${offerImg || topDeal || offerSet ? '' : 'is-text'}`} data-reveal data-testid="offer-banner">
             <span className="mv7-offer-copy">
               <span className="mv7-kicker light">{offer?.on ? offer.eyebrow || t('mv7Deals') : t('mv7Deals')}</span>
               <span className="mv7-offer-t">{offer?.on ? offer.title : t('mv7OfferT', { n: topDeal!.off, name: topDeal!.name })}</span>
@@ -218,13 +221,37 @@ export function MrukHome(props: {
                   {fmt(topDeal.dealPrice)} <s>{fmt(topDeal.price)}</s>
                 </span>
               )}
+              {offerSet && (
+                <span className="mv7-offer-p">
+                  <small>
+                    {offerSet.title}: {offerSet.items.map((p) => p.name).join(' + ')}
+                  </small>
+                  <br />
+                  {fmt(offerSet.now)} <s>{fmt(offerSet.was)}</s>
+                </span>
+              )}
               <span className="mv7-offer-cta">
                 {offer?.on ? offer.cta : t('seeDeals')} <ArrowRightIcon size={16} className="i-arrow" />
               </span>
             </span>
-            <span className="mv7-offer-img" aria-hidden="true">
-              {offer?.on && offer.img ? <img src={offer.img} alt="" loading="lazy" decoding="async" /> : topDeal ? <PImg src={topDeal.img} alt="" model={topDeal.model} sub={topDeal.sub} size="md" /> : null}
-            </span>
+            {offerImg ? (
+              <span className="mv7-offer-img" aria-hidden="true">
+                <img src={offerImg} alt="" loading="lazy" decoding="async" />
+              </span>
+            ) : topDeal ? (
+              <span className="mv7-offer-img" aria-hidden="true">
+                <PImg src={topDeal.img} alt="" model={topDeal.model} sub={topDeal.sub} size="md" />
+              </span>
+            ) : offerSet ? (
+              <span className="mv7-offer-img is-set">
+                {offerSet.items.slice(0, 2).map((p) => (
+                  <span key={p.id} aria-hidden="true">
+                    <PImg src={p.img} alt="" model={p.model} sub={p.sub} size="md" />
+                  </span>
+                ))}
+                <span className="mv7-save">{t('saveN', { n: offerSet.save })}</span>
+              </span>
+            ) : null}
           </Link>
         </section>
       )}
