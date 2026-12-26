@@ -43,6 +43,7 @@ test('admin switches the Mr UK Christmas theme on (festive marker and logo mark 
     await expect(root).toHaveAttribute('data-season', 'christmas');
     await expect(store.locator('.mu-logo').getByTestId('season-mark')).toBeVisible();
     await expect(store.getByTestId('mruk-film')).toContainText(/Raha Nyumbani · Christmas/i);
+    await expect(store.getByTestId('mruk-film').locator('img').first()).toHaveAttribute('src', '/video/mruk-christmas-film.webp');
     await expect(store.getByTestId('season-garland')).toBeVisible();
     await expect(store.getByTestId('gift-guide')).toContainText('Merry Christmas');
     // Skywood is untouched until its own switch is on.
@@ -54,6 +55,8 @@ test('admin switches the Mr UK Christmas theme on (festive marker and logo mark 
     await store.goto('/mruk');
     await expect(root).not.toHaveAttribute('data-season', /.+/);
     await expect(store.getByTestId('season-mark')).toHaveCount(0);
+    // The Christmas film leaves with the theme: the everyday kitchen film is back.
+    await expect(store.getByTestId('mruk-film').locator('img').first()).toHaveAttribute('src', '/video/mruk-kitchen-film.webp');
   } finally {
     await setChristmas(page, false).catch(() => undefined);
     await ctx.close();

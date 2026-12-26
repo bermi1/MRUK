@@ -13,7 +13,7 @@ import { MRUK_RAIL_SIZES, ProductCard } from '../ProductCard';
 import { Rail } from '../Rail';
 import type { HeroLabels, HeroSlideView } from '../shared';
 import { ArrowRightIcon, CardIcon, ChatIcon, PinIcon, ShieldIcon, Stars, TruckIcon } from '../../../icons';
-import { MRUK_FILM } from './FilmHero';
+import { MRUK_FILM, MRUK_XMAS_FILM } from './FilmHero';
 import { FilmsHero } from './FilmsHero';
 import { FilmTile } from './FilmTile';
 import { Spotlight } from './Spotlight';
@@ -100,7 +100,8 @@ export function MrukHome(props: {
   const tvCat = cats.find((c) => c.id === 'music-tv');
   const fridgeCat = cats.find((c) => c.id === 'fridges');
   // One film only: the second film repeated the same person and the same shots.
-  const films = [{ src: MRUK_FILM.src, poster: MRUK_FILM.poster, label: t('mxFilm1') }];
+  const film = season ? MRUK_XMAS_FILM : MRUK_FILM;
+  const films = [{ ...film, label: t('mxFilm1') }];
   const spot: HeroSlideView[] = slides.length
     ? slides.filter((s) => hasPhoto(s.img))
     : focus && hasPhoto(focus.img)
