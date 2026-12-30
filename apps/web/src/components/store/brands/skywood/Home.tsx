@@ -86,11 +86,13 @@ export function SkywoodHome(props: {
   focus: ProductView | undefined;
   /** Admin switch: false removes the Pay Later section, promise item and every monthly price. */
   payLater: boolean;
+  /** New Year theme on: the closing-year countdown, shown in place of the film hero. */
+  closing?: React.ReactNode;
   /** Christmas theme on (Admin › Settings). */
   season?: boolean;
   t: T;
 }) {
-  const { brand, slides, heroLabels, cats, products, flash, bundles, supplierCount, cities, compare, focus, payLater, season, t } = props;
+  const { brand, slides, heroLabels, cats, products, flash, bundles, supplierCount, cities, compare, focus, payLater, season, closing, t } = props;
   const b = `/${brand.key}`;
   const perMonth = payLater ? t('perMonthShort') : '';
   const newest = [...products].filter((p) => p.img).sort((x, y) => y.createdAt.localeCompare(x.createdAt) || Number(!!y.img) - Number(!!x.img)).slice(0, 10);
@@ -184,7 +186,7 @@ export function SkywoodHome(props: {
   return (
     <div className="sw-home">
       {season && <HeroDecor />}
-      <SkywoodHero slides={heroSlides} labels={heroLabels} dealsHref={`${b}/deals`} />
+      {closing || <SkywoodHero slides={heroSlides} labels={heroLabels} dealsHref={`${b}/deals`} />}
 
       {/* Service promise */}
       <section className="sw-promise" aria-label={t('swPromise')}>

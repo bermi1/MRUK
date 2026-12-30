@@ -5,15 +5,16 @@ import { DB_URL, signInOwner } from './paylater';
 
 type B = 'mruk' | 'skywood';
 
-/** Flip Settings › Seasonal theme for one brand (confirm dialog) and wait for the new state. */
-async function setChristmas(page: Page, on: boolean, brand: B = 'mruk') {
+/** Set Settings › Seasonal theme for one brand (confirm dialog) and wait for the new state. */
+async function setTheme(page: Page, theme: 'christmas' | 'newyear' | 'off', brand: B = 'mruk') {
   await page.goto('/admin/settings');
   const row = page.getByTestId(`season-${brand}`);
-  if ((await row.getAttribute('data-state')) === (on ? 'on' : 'off')) return;
+  if ((await row.getAttribute('data-state')) === theme) return;
   page.once('dialog', (d) => void d.accept());
-  await row.getByRole('button', { name: on ? /Turn on/ : /Turn off/ }).click();
-  await expect(row).toHaveAttribute('data-state', on ? 'on' : 'off');
+  await row.getByRole('button', { name: theme === 'christmas' ? /turn on Christmas/i : theme === 'newyear' ? /turn on New Year/i : /turn off/i }).click();
+  await expect(row).toHaveAttribute('data-state', theme);
 }
+const setChristmas = (page: Page, on: boolean, brand?: B) => setTheme(page, on ? 'christmas' : 'off', brand);
 
 async function lastSeasonAudit(): Promise<string | undefined> {
   const db = new PrismaClient({ datasources: { db: { url: DB_URL } } });
@@ -143,3 +144,40 @@ test('the Mr UK offer banner never leaves an empty picture space', async ({ page
   if (await banner.evaluate((el) => el.classList.contains('is-text'))) await expect(banner.locator('.mv7-offer-img')).toHaveCount(0);
   else await expect(banner.locator('.mv7-offer-img img').first()).toBeVisible();
 });
+
+/** Midnight at the end of 2026 in Tanzania. */
+const MIDNIGHT = Date.UTC(2026, 11, 31, 21);
+
+for (const [brand, title, header] of [['mruk', 'Closing the year together.', '.mu-logo'], ['skywood', 'The sun sets on 2026.', '.sw-logo']] as const) {
+  test(`${brand}: the New Year theme counts down to midnight in Tanzania, then greets by itself`, async ({ page, browser, baseURL }) => {
+    test.setTimeout(120_000);
+    await signInOwner(page);
+    const ctx = await browser.newContext({ baseURL });
+    const store = await ctx.newPage();
+    const errors: string[] = [];
+    store.on('pageerror', (e) => errors.push(e.message));
+    try {
+      await setTheme(page, 'newyear', brand);
+      await store.clock.install({ time: MIDNIGHT - (26 * 3600 + 3 * 60 + 15) * 1000 });
+      await store.goto(`/${brand}`);
+      const hero = store.getByTestId('new-year-hero');
+      await expect(store.locator('.brand-root')).toHaveAttribute('data-season', 'newyear');
+      await expect(hero.getByRole('heading', { level: 1 })).toHaveText(title);
+      await expect(hero.getByRole('timer')).toHaveAttribute('aria-label', '1 days, 2 hours, 3 minutes');
+      // Christmas has left: no hat, garland, songs or gift guide.
+      await expect(store.locator(header)).toBeVisible();
+      for (const id of ['season-mark', 'season-garland', 'season-music', 'gift-guide']) await expect(store.getByTestId(id)).toHaveCount(0);
+      // The last ten seconds, then midnight, on a page that was already open.
+      await store.clock.fastForward((26 * 3600 + 3 * 60 + 15 - 8) * 1000);
+      await expect(hero).toHaveAttribute('data-phase', 'final');
+      await store.clock.runFor(10_000);
+      await expect(hero).toHaveAttribute('data-phase', 'after');
+      await expect(hero.getByRole('heading', { level: 1 })).toHaveText('Happy New Year');
+      await expect(hero.getByRole('link', { name: 'Shop all products' })).toHaveAttribute('href', `/${brand}/shop`);
+      expect(errors).toEqual([]);
+    } finally {
+      await setTheme(page, 'off', brand).catch(() => undefined);
+      await ctx.close();
+    }
+  });
+}
