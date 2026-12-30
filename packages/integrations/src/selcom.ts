@@ -23,16 +23,19 @@ export type SelcomStatus = 'paid' | 'failed' | 'cancelled' | 'pending' | 'poll';
 export const SELCOM_POLL_FIRST_DELAY_MS = 3 * 60_000;
 export const SELCOM_POLL_INTERVAL_MS = 3 * 60_000;
 
-/** Maps Selcom `result` (+ optional order `payment_status`) to our status. Unknown values are 'poll' (safe: never resend). */
+/**
+ * Maps Selcom `result` + the order's `payment_status` to our status. Only payment_status COMPLETED is 'paid':
+ * a bare SUCCESS just means the API call worked (order created, cancelled, fetched). Unknown is 'poll' (safe: never resend).
+ */
 export function mapSelcomStatus(result?: string, paymentStatus?: string): SelcomStatus {
   const ps = (paymentStatus ?? '').toUpperCase();
   if (ps === 'COMPLETED') return 'paid';
-  if (ps === 'CANCELLED' || ps === 'USERCANCELLED') return 'cancelled';
+  if (ps === 'CANCELLED' || ps === 'USERCANCELLED' || ps === 'USERCANCELED') return 'cancelled';
   if (ps === 'REJECTED') return 'failed';
   const r = (result ?? '').toUpperCase();
-  if (r === 'SUCCESS') return ps === 'PENDING' ? 'pending' : 'paid';
+  if (ps === 'PENDING' && r === 'SUCCESS') return 'pending';
   if (r === 'FAIL') return 'failed';
-  return 'poll'; // INPROGRESS, AMBIGUOUS, anything unexpected
+  return 'poll'; // INPROGRESS, AMBIGUOUS, SUCCESS without a payment status, anything unexpected
 }
 
 export class SelcomError extends Error {
@@ -61,7 +64,7 @@ export interface SelcomOrderResult {
   status: SelcomStatus;
   /** Selcom reference (not secret). */
   reference?: string;
-  /** Present on create-order (needed for wallet-payment). */
+  /** Payment channel's transaction id (order-status, once completed). */
   transId?: string;
   message?: string;
 }
@@ -70,7 +73,7 @@ export interface SelcomCheckout {
   readonly name: string;
   readonly live: boolean;
   createOrder(o: SelcomCreateOrder): Promise<SelcomOrderResult>;
-  /** Pushes a USSD prompt to the buyer's wallet. Never resend on `poll`. */
+  /** Pushes a USSD prompt to the buyer's wallet. `transId` is OUR unique id for this attempt (store it before calling). Never resend on `poll`. */
   walletPayment(r: { transId: string; orderId: string; msisdn: string }): Promise<SelcomOrderResult>;
   orderStatus(orderId: string): Promise<SelcomOrderResult>;
   cancelOrder(orderId: string): Promise<SelcomOrderResult>;
@@ -116,6 +119,8 @@ export function verifyWebhook(
   const { timestamp, digest } = headers;
   if (!apiSecret || !timestamp || !digest) return false;
   const order = (headers.signedFields || SELCOM_WEBHOOK_FIELDS.join(',')).split(',').map((s) => s.trim());
+  // Every field we act on must be covered by the signature.
+  if (SELCOM_WEBHOOK_FIELDS.some((k) => !order.includes(k))) return false;
   const values: Record<string, string> = {};
   for (const k of order) {
     const v = payload[k];
@@ -198,7 +203,7 @@ export class HttpSelcomCheckout implements SelcomCheckout {
     return h;
   }
 
-  private async call(op: string, orderId: string, method: 'POST' | 'GET' | 'DELETE', path: string, fields: Record<string, string | number>): Promise<SelcomOrderResult> {
+  private async call(op: string, orderId: string, method: 'POST' | 'GET' | 'DELETE', path: string, fields: Record<string, string | number>): Promise<SelcomOrderResult & { ok: boolean; hasPaymentStatus: boolean }> {
     const started = Date.now();
     const done = (outcome: string) => this.log({ op, orderId, outcome, ms: Date.now() - started });
     const headers = this.headers(fields);
@@ -239,6 +244,8 @@ export class HttpSelcomCheckout implements SelcomCheckout {
     const status = mapSelcomStatus(d.result, typeof first.payment_status === 'string' ? first.payment_status : undefined);
     done(`${res.status}:${d.result}`);
     return {
+      ok: d.result.toUpperCase() === 'SUCCESS',
+      hasPaymentStatus: typeof first.payment_status === 'string',
       status,
       reference: d.reference,
       transId: typeof first.transid === 'string' ? first.transid : undefined,
@@ -246,8 +253,8 @@ export class HttpSelcomCheckout implements SelcomCheckout {
     };
   }
 
-  createOrder(o: SelcomCreateOrder) {
-    return this.call('create-order', o.orderId, 'POST', '/v1/checkout/create-order-minimal', {
+  async createOrder(o: SelcomCreateOrder): Promise<SelcomOrderResult> {
+    const r = await this.call('create-order', o.orderId, 'POST', '/v1/checkout/create-order-minimal', {
       vendor: this.o.vendor,
       order_id: o.orderId,
       buyer_email: o.buyerEmail,
@@ -258,18 +265,23 @@ export class HttpSelcomCheckout implements SelcomCheckout {
       webhook: Buffer.from(o.webhookUrl).toString('base64'),
       no_of_items: o.noOfItems,
     });
+    return { ...r, status: r.ok ? 'pending' : r.status };
   }
 
   walletPayment(r: { transId: string; orderId: string; msisdn: string }) {
     return this.call('wallet-payment', r.orderId, 'POST', '/v1/checkout/wallet-payment', { transid: r.transId, order_id: r.orderId, msisdn: r.msisdn });
   }
 
-  orderStatus(orderId: string) {
-    return this.call('order-status', orderId, 'GET', '/v1/checkout/order-status', { order_id: orderId });
+  async orderStatus(orderId: string): Promise<SelcomOrderResult> {
+    const r = await this.call('order-status', orderId, 'GET', '/v1/checkout/order-status', { order_id: orderId });
+    // A failed lookup says nothing about the payment: keep polling.
+    return r.hasPaymentStatus ? r : { ...r, status: 'poll' };
   }
 
-  cancelOrder(orderId: string) {
-    return this.call('cancel-order', orderId, 'DELETE', '/v1/checkout/cancel-order', { order_id: orderId });
+  async cancelOrder(orderId: string): Promise<SelcomOrderResult> {
+    const r = await this.call('cancel-order', orderId, 'DELETE', '/v1/checkout/cancel-order', { order_id: orderId });
+    // Selcom refuses to cancel a completed or expired order: check orderStatus rather than assume.
+    return { ...r, status: r.ok ? 'cancelled' : 'poll' };
   }
 }
 
@@ -283,7 +295,7 @@ export class MockSelcomCheckout implements SelcomCheckout {
 
   async createOrder(o: SelcomCreateOrder): Promise<SelcomOrderResult> {
     this.orders.set(o.orderId, 'pending');
-    return { status: 'pending', reference: `MOCKREF${o.orderId}`, transId: `MOCKTRX${o.orderId}` };
+    return { status: 'pending', reference: `MOCKREF${o.orderId}` };
   }
   async walletPayment(r: { transId: string; orderId: string; msisdn: string }): Promise<SelcomOrderResult> {
     const s: SelcomStatus = r.msisdn === '255700000001' ? 'failed' : r.msisdn === '255700000002' ? 'poll' : 'paid';

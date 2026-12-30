@@ -3,9 +3,9 @@
 Code: `packages/integrations/src/selcom.ts` (not yet wired into checkout). Relay: `infra/gateway/`.
 
 ## Flow
-1. `createOrder` (create-order-minimal): order id, buyer, amount (TZS), base64 webhook URL. Returns Selcom `transid`.
-2. `walletPayment`: pushes a USSD prompt to the buyer's phone.
-3. Selcom calls our webhook **only on SUCCESS**. Verify it with `verifyWebhook(secret, {timestamp, digest, signedFields}, body)` (HMAC-SHA256 over `transid,order_id,reference,result,resultcode,payment_status`, timing-safe) before marking the order paid.
+1. `createOrder` (create-order-minimal): order id, buyer, amount (TZS), base64 webhook URL. SUCCESS only means the order was created (`pending`).
+2. `walletPayment`: pushes a USSD prompt to the buyer's phone. `transid` is a unique id **we** generate and store per attempt. Selcom answers PENDING (`poll`).
+3. Selcom calls our webhook **only on SUCCESS**. Verify it with `verifyWebhook(secret, {timestamp, digest, signedFields}, body)` (HMAC-SHA256 over `transid,order_id,reference,result,resultcode,payment_status`, timing-safe) before marking the order paid; also check `payment_status` is COMPLETED and that the amount matches the order. Only COMPLETED is ever `paid`.
 4. `orderStatus` / `cancelOrder` for reconciliation and abandonment.
 
 Statuses returned: `paid`, `failed`, `cancelled`, `pending`, and `poll`. **`poll` (INPROGRESS or AMBIGUOUS) means never resend the request**: wait 3 minutes (`SELCOM_POLL_FIRST_DELAY_MS`), then call `orderStatus` every 3 minutes (`SELCOM_POLL_INTERVAL_MS`). Network errors and timeouts throw `SelcomError` (outcome unknown): handle them the same way.
@@ -25,6 +25,6 @@ Requests are signed with HMAC-SHA256 (headers Authorization, Timestamp +03:00, D
 ## Open questions for Selcom
 - Sandbox base URL and test wallets/credentials?
 - Source IPs of webhook calls (for an allow-list)?
-- Exact `payment_status` values and result codes beyond SUCCESS/FAIL/INPROGRESS/AMBIGUOUS?
+- Result codes beyond the documented ones? (`payment_status`: PENDING, COMPLETED, CANCELLED, USERCANCELLED, REJECTED, INPROGRESS.)
 - Is the webhook retried, and are its Timestamp/Digest/Signed-Fields sent as headers?
 - Are create-order and wallet-payment idempotent on `order_id`?

@@ -55,10 +55,10 @@ describe('routing', () => {
     expect(() => client(vi.fn(), { gatewayUrl: 'https://gw.example' })).toThrow(/GATEWAY_KEY/);
   });
   it('posts create-order with base64 webhook and never logs PII or secrets', async () => {
-    const f = vi.fn(async () => ok('SUCCESS', [{ transid: 'T1', payment_status: 'PENDING' }]));
+    const f = vi.fn(async () => ok('SUCCESS', [{ gateway_buyer_uuid: '1', payment_token: '80008000', qr: 'QR', payment_gateway_url: 'aHR0cHM6Ly9l' }]));
     const { c, logs } = client(f);
     const r = await c.createOrder({ orderId: 'A1', amount: 5000.4, buyerName: 'Asha M', buyerEmail: 'asha@example.com', buyerPhone: '255712345678', noOfItems: 2, webhookUrl: 'https://shop.example/hook' });
-    expect(r).toMatchObject({ status: 'pending', transId: 'T1' });
+    expect(r).toMatchObject({ status: 'pending' });
     const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     const body = JSON.parse(String(init.body));
     expect(body).toMatchObject({ vendor: 'V1', currency: 'TZS', amount: 5000, webhook: Buffer.from('https://shop.example/hook').toString('base64') });
@@ -93,6 +93,10 @@ describe('webhook', () => {
     expect(verifyWebhook(SECRET, { timestamp: ts, digest: null }, payload)).toBe(false);
     expect(verifyWebhook(SECRET, { timestamp: ts, digest }, { transid: 'T1' })).toBe(false);
   });
+  it('rejects a signature that does not cover the payment status', () => {
+    const d = selcomDigest(`timestamp=${ts}&transid=T1`, SECRET);
+    expect(verifyWebhook(SECRET, { timestamp: ts, digest: d, signedFields: 'transid' }, payload)).toBe(false);
+  });
 });
 
 describe('status mapping', () => {
@@ -101,10 +105,22 @@ describe('status mapping', () => {
     expect(mapSelcomStatus('SUCCESS', 'PENDING')).toBe('pending');
     expect(mapSelcomStatus('SUCCESS', 'CANCELLED')).toBe('cancelled');
     expect(mapSelcomStatus('SUCCESS', 'USERCANCELLED')).toBe('cancelled');
+    expect(mapSelcomStatus('SUCCESS')).toBe('poll');
     expect(mapSelcomStatus('FAIL')).toBe('failed');
     expect(mapSelcomStatus('INPROGRESS')).toBe('poll');
     expect(mapSelcomStatus('AMBIGUOUS')).toBe('poll');
     expect(mapSelcomStatus('weird')).toBe('poll');
+  });
+  it('never reads a created, cancelled or merely fetched order as paid', async () => {
+    const { c } = client(async () => ok('SUCCESS'));
+    expect((await c.createOrder({ orderId: 'A1', amount: 1, buyerName: 'a', buyerEmail: 'a@b.c', buyerPhone: '255712345678', noOfItems: 1, webhookUrl: 'https://shop.example/h' })).status).toBe('pending');
+    expect((await c.cancelOrder('A1')).status).toBe('cancelled');
+    expect((await c.orderStatus('A1')).status).toBe('poll');
+    const failed = client(async () => ok('FAIL')).c;
+    expect((await failed.cancelOrder('A1')).status).toBe('poll');
+    expect((await failed.orderStatus('A1')).status).toBe('poll');
+    const paid = client(async () => ok('SUCCESS', [{ payment_status: 'COMPLETED', transid: 'P1' }])).c;
+    expect(await paid.orderStatus('A1')).toMatchObject({ status: 'paid', transId: 'P1' });
   });
   it('exposes INPROGRESS from the API as poll', async () => {
     const { c } = client(async () => ok('INPROGRESS'));
