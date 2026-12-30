@@ -92,12 +92,29 @@ async function resetStaff2fa() {
   console.log(`[db:deploy] Two-factor reset for ${users.length} staff account(s); they will see a new QR code at next sign-in.`);
 }
 
+/**
+ * The Mr UK and Skywood builds start together and set up the same database, so one can lose a lock to the other.
+ * Try a step up to 3 times. Only for steps that are safe to repeat.
+ */
+async function retry(step: string, run: () => unknown) {
+  for (let n = 1; ; n++) {
+    try {
+      return await run();
+    } catch (e) {
+      if (n === 3) throw e;
+      const wait = n * 8000 + Math.random() * 7000;
+      console.warn(`[db:deploy] ${step} failed (try ${n} of 3), again in ${Math.round(wait / 1000)} s:`, e instanceof Error ? e.message : e);
+      await new Promise((done) => setTimeout(done, wait));
+    }
+  }
+}
+
 async function main() {
   await resolveConnection();
   console.log('[db:deploy] Applying schema…');
-  execSync('prisma db push --skip-generate', { stdio: 'inherit', env: process.env });
+  await retry('Schema', () => execSync('prisma db push --skip-generate', { stdio: 'inherit', env: process.env }));
   prisma = new PrismaClient({ datasources: { db: { url: process.env.DIRECT_URL } } });
-  await lockDataApi();
+  await retry('Row Level Security', lockDataApi);
   await resetStaff2fa();
   // Break-glass sign-in reset (STAFF_RESET_EMAIL + STAFF_RESET_PASSWORD, optional STAFF_RESET_ALL_2FA): docs/runbook.md.
   await applyBreakGlass(prisma);
@@ -111,7 +128,7 @@ async function main() {
   } else {
     console.log('[db:deploy] Data already present — not seeding.');
     // Design tokens live in the handoff file; keep the live brands in step with it.
-    execSync('tsx src/seed.ts --tokens', { stdio: 'inherit', env: { ...process.env, DATABASE_URL: process.env.DIRECT_URL } });
+    await retry('Live data sync', () => execSync('tsx src/seed.ts --tokens', { stdio: 'inherit', env: { ...process.env, DATABASE_URL: process.env.DIRECT_URL } }));
   }
 }
 
