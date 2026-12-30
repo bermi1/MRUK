@@ -32,6 +32,7 @@ import { seasonOf } from '@/server/season';
 import { stripPayLater } from '@bt/core';
 import { currentCustomer } from '@/server/session';
 import { brandImage, clip, DESC_MAX } from '@/server/seo';
+import { MIDNIGHT } from '@/lib/new-year';
 import { absUrl } from '@/lib/site';
 
 export async function generateMetadata({ params }: { params: Promise<{ brand: string }> }): Promise<Metadata> {
@@ -76,7 +77,8 @@ export default async function BrandLayout({ children, params }: { children: Reac
   const cmpCount = cmpItems.length;
   // Pay Later off: CMS copy that promises it is dropped (the announcement falls back to the service promise).
   const baseAnnouncement = payLater ? cms.announcement : stripPayLater(cms.announcement) || `${t('trustDelivery')} · ${t('trustWarranty')}`;
-  const announcement = season === 'christmas' ? `${t('xmGreeting')} · ${baseAnnouncement}` : baseAnnouncement;
+  const greeting = season === 'christmas' ? t('xmGreeting') : season === 'newyear' ? t(Date.now() < MIDNIGHT ? 'nySoon' : 'nyGreeting') : '';
+  const announcement = greeting ? `${greeting} · ${baseAnnouncement}` : baseAnnouncement;
   const megaPromo = payLater ? cms.megaPromo : { ...cms.megaPromo, eyebrow: stripPayLater(cms.megaPromo.eyebrow), title: stripPayLater(cms.megaPromo.title) || cms.megaPromo.title };
   // Pay Later labels are not even sent to the browser while it is off.
   const pl = (s: string) => (payLater ? s : '');

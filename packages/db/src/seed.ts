@@ -464,8 +464,8 @@ async function syncTokens() {
   await syncPriceUpdate();
   await syncDemoCleanup();
   await syncProdReset();
-  await syncSeasonLaunch('mruk', 'seasonLaunch.version', 'season-launch-1');
-  await syncSeasonLaunch('skywood', 'seasonLaunch.skywood', 'season-launch-1');
+  await syncSeasonLaunch('mruk', 'seasonLaunch.version', 'new-year-2027');
+  await syncSeasonLaunch('skywood', 'seasonLaunch.skywood', 'new-year-2027');
 }
 
 /**
@@ -653,7 +653,7 @@ async function syncProdReset() {
 }
 
 /**
- * Launch: switch a brand's Christmas theme ON once (same Setting and format as Admin › Settings › Seasonal theme).
+ * Launch: switch a brand to the New Year theme once, in place of Christmas (same Setting and format as Admin › Settings › Seasonal theme).
  * Runs one time only (one version Setting per brand), so staff can switch it off afterwards and it stays off.
  */
 async function syncSeasonLaunch(brand: 'mruk' | 'skywood', launchKey: string, version: string) {
@@ -666,11 +666,11 @@ async function syncSeasonLaunch(brand: 'mruk' | 'skywood', launchKey: string, ve
   }
   const actor = 'system:season-launch';
   const at = new Date().toISOString();
-  const season = { theme: 'christmas', updatedBy: actor, at };
+  const season = { theme: 'newyear', updatedBy: actor, at };
   await prisma.setting.upsert({ where: { key }, update: { value: season }, create: { key, value: season } });
-  await prisma.auditLog.create({ data: { actor, action: 'season.christmas.on', entity: 'Setting', entityId: key, diff: { theme: 'christmas', version } } });
+  await prisma.auditLog.create({ data: { actor, action: 'season.newyear.on', entity: 'Setting', entityId: key, diff: { theme: 'newyear', version } } });
   await prisma.setting.upsert({ where: { key: launchKey }, update: { value: { version, at } }, create: { key: launchKey, value: { version, at } } });
-  console.log(`Season launch: ${brand} Christmas theme switched on (staff can switch it off in Admin › Settings).`);
+  console.log(`Season launch: ${brand} New Year theme switched on (staff can switch it off in Admin › Settings).`);
 }
 
 const PRICE_UPDATE_KEY = 'priceUpdate.version';

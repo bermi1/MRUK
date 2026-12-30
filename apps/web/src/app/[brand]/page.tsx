@@ -1,3 +1,4 @@
+import { NewYearHero } from '@/components/store/brands/NewYearHero';
 import { seasonOf } from '@/server/season';
 import { MrukHome } from '@/components/store/brands/mruk/Home';
 import type { HeroLabels, HeroSlideView } from '@/components/store/brands/shared';
@@ -81,7 +82,17 @@ export default async function BrandHome({ params }: { params: Promise<{ brand: s
     musicOff: t('musicOff'),
   };
   const cities = [...new Set(suppliers.map((s) => s.city))];
-  const common = { brand, slides, heroLabels, cats, products, bundles, supplierCount: suppliers.length, cities, compare, payLater, t };
+  // New Year theme: the closing-year countdown takes the hero's place.
+  const sky = key === 'skywood';
+  const closing = season === 'newyear' && (
+    <NewYearHero
+      brand={sky ? 'skywood' : 'mruk'}
+      now={Date.now()}
+      base={b}
+      labels={{ title: t(sky ? 'nyTitleSkywood' : 'nyTitleMruk'), until: t(sky ? 'nyUntilSkywood' : 'nyUntilMruk'), units: [t('nyDays'), t('nyHours'), t('nyMinutes'), t('nySeconds')], greeting: t('nyGreeting'), thanks: t('nyThanks'), shop: t('filmShop'), deals: t('seeDeals') }}
+    />
+  );
+  const common = { closing, brand, slides, heroLabels, cats, products, bundles, supplierCount: suppliers.length, cities, compare, payLater, t };
 
   const ld = <JsonLd data={graph(organizationLd(brand, cms), websiteLd(brand))} />;
 

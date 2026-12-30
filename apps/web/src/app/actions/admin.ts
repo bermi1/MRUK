@@ -25,7 +25,7 @@ import { RateLimitError } from '@/server/ratelimit';
 import { checkStaffPassword } from '@/lib/password';
 import { findUsableInvite, INVITE_TOKEN, inviteHash } from '@/server/invites';
 import { setPayLater } from '@/server/paylater';
-import { SEASON_BRANDS, setSeason } from '@/server/season';
+import { SEASON_BRANDS, SEASONS, setSeason } from '@/server/season';
 import { recordPayLaterReturn, resolveUnknownLoan, setSettlementStatus } from '@/server/azania-advance';
 import { BRAND_COOKIE, BRANCH_COOKIE, filterCookieValue, newOrdersSnapshot, ticketIssueScope } from '@/server/admin/context';
 import { storePublicImage, storePublicMedia, UploadError } from '@/server/admin/files';
@@ -1188,15 +1188,15 @@ export async function setPayLaterAction(brand: string, enabled: boolean): Promis
  * Settings › Seasonal theme: per-brand Christmas theme On/Off ('settings' permission). Audit-logged and
  * refreshes the storefront cache (server/season.ts).
  */
-export async function setSeasonAction(brand: string, on: boolean): Promise<ActionResult<Msg>> {
+export async function setSeasonAction(brand: string, theme: string | null): Promise<ActionResult<Msg>> {
   return run('settings', async (ctx) => {
     const b = z.enum(SEASON_BRANDS).parse(brand);
     assertBrand(ctx, b);
-    const enabled = z.boolean().parse(on);
-    await setSeason(b, enabled, ctx.email);
+    const season = z.enum(SEASONS).nullable().parse(theme);
+    await setSeason(b, season, ctx.email);
     revalidateAdmin();
     revalidatePath('/', 'layout');
-    return { message: `Christmas theme is now ${enabled ? 'on' : 'off'} for ${b === 'mruk' ? 'Mr UK' : 'Skywood'}` };
+    return { message: `${season === 'christmas' ? 'Christmas theme is now on' : season === 'newyear' ? 'New Year countdown is now on' : 'Seasonal theme is now off'} for ${b === 'mruk' ? 'Mr UK' : 'Skywood'}` };
   });
 }
 

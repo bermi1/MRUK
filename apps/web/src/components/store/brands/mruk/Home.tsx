@@ -82,10 +82,12 @@ export function MrukHome(props: {
   /** Admin switch: false removes the Pay Later section, trust item and every monthly price. */
   payLater: boolean;
   t: T;
+  /** New Year theme on: the closing-year countdown, shown in place of the film hero. */
+  closing?: React.ReactNode;
   /** Christmas theme on (Admin › Settings): seasonal hero eyebrow. */
   season?: boolean;
 }) {
-  const { brand, slides, heroLabels, cats, products, flash, bundles, supplierCount, cities, compare, focus, payLater, t, offer, season } = props;
+  const { brand, slides, heroLabels, cats, products, flash, bundles, supplierCount, cities, compare, focus, payLater, t, offer, season, closing } = props;
   const b = `/${brand.key}`;
   const perMonth = payLater ? t('perMonthShort') : '';
   // Only products whose photo loads, in stock first (an out-of-stock item never leads a row).
@@ -121,7 +123,7 @@ export function MrukHome(props: {
   const offerSet = topDeal ? undefined : [...sets].sort((x, y) => y.save - x.save)[0];
   const byPopular = (list: ProductView[]) => [...list].sort((x, y) => y.reviews - x.reviews || y.rating - x.rating);
   // Hero key product: popular, in stock, with a photo not used elsewhere.
-  const keyProd = byPopular(shown).find((p) => p.stock > 0 && !used.has(p.img));
+  const keyProd = closing ? undefined : byPopular(shown).find((p) => p.stock > 0 && !used.has(p.img));
   claim(keyProd?.img);
   const gifts = season ? pickGifts(cats, shown, used) : [];
   gifts.forEach((g) => claim(g.product.img));
@@ -156,7 +158,7 @@ export function MrukHome(props: {
     <div className="mu-home mv7">
       {season && <HeroDecor />}
       {/* 1 · Film hero */}
-      <FilmsHero
+      {closing || <FilmsHero
         films={films}
         eyebrow={season ? t('filmEyebrowXmas') : t('filmEyebrow')}
         title={t('filmTitle')}
@@ -166,7 +168,7 @@ export function MrukHome(props: {
         labels={{ pause: t('mv7PauseVideo'), play: t('pdPlay') }}
         sound={season ? { on: t('filmSoundOn'), off: t('filmSoundOff') } : undefined}
         feature={keyProd ? { href: `${b}/p/${keyProd.id}`, name: keyProd.name, model: keyProd.model, sub: keyProd.sub, img: keyProd.img, price: fmt(keyProd.price), kicker: t('mv7KeyProd') } : undefined}
-      />
+      />}
       {/* Trust line: the four promises in one calm row, each linking to the detail */}
       <nav className="mv7-trust" aria-label={t('helpAndServices')}>
         <div className="wrap mv7-trust-in nsb">

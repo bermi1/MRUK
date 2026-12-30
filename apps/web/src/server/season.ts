@@ -7,11 +7,12 @@ import { audit } from './audit';
 import { CATALOG_TAG, refreshCatalog } from './catalog';
 
 /**
- * Seasonal storefront theme per brand (Setting season.<brand>, default OFF). Today only Christmas, for
- * both brands (styles/season.css, plus Mr UK details in mruk.css under [data-season='christmas']). Storefront reads go through the catalogue cache (tag
+ * Seasonal storefront theme per brand (Setting season.<brand>, default OFF). Christmas dresses the
+ * whole store; New Year puts the closing-year countdown on the home page (styles/season.css, plus Mr UK Christmas details in mruk.css). Storefront reads go through the catalogue cache (tag
  * 'catalog', 60 s); setSeason() refreshes it, so a switch shows without a redeploy.
  */
-export type Season = 'christmas';
+export const SEASONS = ['christmas', 'newyear'] as const;
+export type Season = (typeof SEASONS)[number];
 export type SeasonState = { theme: Season | null; updatedBy: string; at: string };
 export const SEASON_BRANDS = ['mruk', 'skywood'] as const satisfies readonly BrandKey[];
 export type SeasonBrand = (typeof SEASON_BRANDS)[number];
@@ -22,7 +23,7 @@ const KEYS = SEASON_BRANDS.map(seasonKey);
 /** Anything other than an explicit known theme is OFF. */
 function parseSeason(value: unknown): SeasonState {
   const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-  return { theme: v.theme === 'christmas' ? 'christmas' : null, updatedBy: typeof v.updatedBy === 'string' ? v.updatedBy : '', at: typeof v.at === 'string' ? v.at : '' };
+  return { theme: SEASONS.find((s) => s === v.theme) ?? null, updatedBy: typeof v.updatedBy === 'string' ? v.updatedBy : '', at: typeof v.at === 'string' ? v.at : '' };
 }
 
 function statesOf(rows: { key: string; value: unknown }[]): Record<SeasonBrand, SeasonState> {
@@ -37,12 +38,13 @@ const load = unstable_cache(async () => statesOf(await prisma.setting.findMany({
 /** Cached: the seasonal theme on this brand's storefront, or null. */
 export const seasonOf = cache(async (brand: BrandKey): Promise<Season | null> => (isSeasonBrand(brand) ? (await load())[brand].theme : null));
 
-/** Admin: switch the Christmas theme for one brand, audit it and refresh the storefront cache. */
-export async function setSeason(brand: SeasonBrand, on: boolean, actor: string): Promise<SeasonState> {
-  const value: SeasonState = { theme: on ? 'christmas' : null, updatedBy: actor, at: new Date().toISOString() };
+/** Admin: choose one brand's theme (null = the usual look), audit it and refresh the storefront cache. */
+export async function setSeason(brand: SeasonBrand, theme: Season | null, actor: string): Promise<SeasonState> {
+  const value: SeasonState = { theme, updatedBy: actor, at: new Date().toISOString() };
   const key = seasonKey(brand);
+  const before = parseSeason((await prisma.setting.findUnique({ where: { key } }))?.value).theme;
   await prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
-  await audit(actor, on ? 'season.christmas.on' : 'season.christmas.off', 'Setting', key, { theme: value.theme });
+  await audit(actor, theme ? `season.${theme}.on` : `season.${before ?? 'theme'}.off`, 'Setting', key, { theme: value.theme });
   refreshCatalog();
   return value;
 }
